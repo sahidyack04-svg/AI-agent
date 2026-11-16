@@ -1,0 +1,92 @@
+datasource db {
+  provider = "sqlite"
+}
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+model ConversationMessage {
+  id        Int      @id @default(autoincrement())
+  role      String // "user" | "assistant"
+  content   String
+  createdAt DateTime @default(now())
+}
+
+model MemoryEntry {
+  id        Int      @id @default(autoincrement())
+  label     String
+  content   String
+  pinned    Boolean  @default(false)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+model Subject {
+  id       Int       @id @default(autoincrement())
+  name     String    @unique
+  chapters Chapter[]
+  scores   TestScore[]
+  timetable TimetableEntry[]
+  goals    StudyGoal[]
+}
+
+model Chapter {
+  id         Int       @id @default(autoincrement())
+  subjectId  Int
+  subject    Subject   @relation(fields: [subjectId], references: [id])
+  name       String
+  status     String    @default("pending") // "pending" | "completed" | "revising"
+  order      Int       @default(0)
+  logs       StudyLog[]
+  scores     TestScore[]
+
+  @@unique([subjectId, name])
+}
+
+model StudyLog {
+  id         Int      @id @default(autoincrement())
+  chapterId  Int
+  chapter    Chapter  @relation(fields: [chapterId], references: [id])
+  date       DateTime @default(now())
+  minutes    Int?
+  notes      String?
+}
+
+model TestScore {
+  id         Int      @id @default(autoincrement())
+  subjectId  Int
+  subject    Subject  @relation(fields: [subjectId], references: [id])
+  chapterId  Int?
+  chapter    Chapter? @relation(fields: [chapterId], references: [id])
+  score      Float
+  maxScore   Float
+  label      String?
+  date       DateTime @default(now())
+}
+
+model TimetableEntry {
+  id        Int     @id @default(autoincrement())
+  dayOfWeek Int // 0 = Sunday .. 6 = Saturday
+  startTime String // "HH:mm"
+  endTime   String // "HH:mm"
+  subjectId Int?
+  subject   Subject? @relation(fields: [subjectId], references: [id])
+  label     String
+}
+
+model Reminder {
+  id      Int      @id @default(autoincrement())
+  text    String
+  dueAt   DateTime
+  done    Boolean  @default(false)
+}
+
+model StudyGoal {
+  id          Int       @id @default(autoincrement())
+  subjectId   Int?
+  subject     Subject?  @relation(fields: [subjectId], references: [id])
+  description String
+  targetDate  DateTime?
+  done        Boolean   @default(false)
+}
