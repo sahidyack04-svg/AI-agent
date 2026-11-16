@@ -6,10 +6,10 @@ export type Section = "assistant" | "schedule" | "weather" | "study" | "activiti
 
 const NAV: { id: Section; label: string; icon: ReactNode; ready: boolean }[] = [
   { id: "assistant", label: "AIRA Assistant", icon: <SparkIcon />, ready: true },
-  { id: "schedule", label: "Today's Schedule", icon: <CalendarIcon />, ready: false },
-  { id: "weather", label: "Weather", icon: <CloudIcon />, ready: false },
-  { id: "study", label: "Study Progress", icon: <BookIcon />, ready: false },
-  { id: "activities", label: "Recent Activities", icon: <ActivityIcon />, ready: false },
+  { id: "schedule", label: "Today's Schedule", icon: <CalendarIcon />, ready: true },
+  { id: "weather", label: "Weather", icon: <CloudIcon />, ready: true },
+  { id: "study", label: "Study Progress", icon: <BookIcon />, ready: true },
+  { id: "activities", label: "Recent Activities", icon: <ActivityIcon />, ready: true },
   { id: "settings", label: "Settings", icon: <GearIcon />, ready: true },
 ];
 

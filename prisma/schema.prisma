@@ -90,3 +90,17 @@ model StudyGoal {
   targetDate  DateTime?
   done        Boolean   @default(false)
 }
+
+model Settings {
+  id               Int      @id @default(1)
+  voiceEnabled     Boolean  @default(true)
+  autoGreeting     Boolean  @default(true)
+  preferredVoice   String?
+  speechRate       Float    @default(1)
+  theme            String   @default("system") // "system" | "light" | "dark"
+  galaxyIntensity  String   @default("medium") // "off" | "low" | "medium" | "high"
+  latitude         Float?
+  longitude        Float?
+  locationLabel    String?
+  updatedAt        DateTime @updatedAt
+}

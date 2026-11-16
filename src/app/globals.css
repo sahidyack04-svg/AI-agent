@@ -98,3 +98,45 @@ body {
 .animate-ring { animation: ring-expand 1.8s ease-out infinite; }
 .animate-spin-slow { animation: spin-slow 2.2s linear infinite; }
 .animate-wave-bar { animation: wave-bar 0.9s ease-in-out infinite; }
+
+@keyframes star-twinkle {
+  0%, 100% { opacity: var(--star-min, 0.2); }
+  50% { opacity: var(--star-max, 0.9); }
+}
+
+@keyframes nebula-drift {
+  0% { transform: translate(0, 0) scale(1); }
+  50% { transform: translate(2%, -1.5%) scale(1.06); }
+  100% { transform: translate(0, 0) scale(1); }
+}
+
+.galaxy-bg {
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  overflow: hidden;
+  background: var(--background);
+  pointer-events: none;
+}
+
+.galaxy-star {
+  position: absolute;
+  border-radius: 9999px;
+  background: #ffffff;
+  animation: star-twinkle var(--star-duration, 3s) ease-in-out infinite;
+  animation-delay: var(--star-delay, 0s);
+}
+
+.galaxy-nebula {
+  position: absolute;
+  border-radius: 9999px;
+  filter: blur(60px);
+  animation: nebula-drift 24s ease-in-out infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .galaxy-star, .galaxy-nebula, .animate-orb-idle, .animate-orb-listening,
+  .animate-orb-speaking, .animate-ring, .animate-spin-slow, .animate-wave-bar {
+    animation: none !important;
+  }
+}

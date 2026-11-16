@@ -1,33 +1,34 @@
 "use client";
 
 import { useEffect, useState } from "react";
-
-type Theme = "light" | "dark" | "system";
+import { applyTheme, setTheme, type ThemeChoice } from "@/lib/theme";
 
 export default function ThemeToggle() {
-  const [theme, setTheme] = useState<Theme>("system");
+  const [theme, setLocalTheme] = useState<ThemeChoice>("system");
 
   useEffect(() => {
-    const stored = (localStorage.getItem("aira-theme") as Theme | null) ?? "system";
-    setTheme(stored);
-    applyTheme(stored);
+    const stored = localStorage.getItem("aira-theme") as ThemeChoice | null;
+    if (stored) {
+      setLocalTheme(stored);
+      applyTheme(stored);
+      return;
+    }
+    fetch("/api/settings")
+      .then((r) => r.json())
+      .then((s: { theme?: ThemeChoice }) => {
+        const dbTheme = s.theme ?? "system";
+        setLocalTheme(dbTheme);
+        applyTheme(dbTheme);
+        localStorage.setItem("aira-theme", dbTheme);
+      })
+      .catch(() => {});
   }, []);
 
-  function applyTheme(next: Theme) {
-    const root = document.documentElement;
-    if (next === "system") {
-      root.removeAttribute("data-theme");
-    } else {
-      root.setAttribute("data-theme", next);
-    }
-  }
-
   function cycleTheme() {
-    const order: Theme[] = ["system", "light", "dark"];
+    const order: ThemeChoice[] = ["system", "light", "dark"];
     const next = order[(order.indexOf(theme) + 1) % order.length];
+    setLocalTheme(next);
     setTheme(next);
-    localStorage.setItem("aira-theme", next);
-    applyTheme(next);
   }
 
   const label = theme === "system" ? "Auto" : theme === "light" ? "Light" : "Dark";

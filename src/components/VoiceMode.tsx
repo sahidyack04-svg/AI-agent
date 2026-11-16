@@ -4,14 +4,15 @@ import { useEffect, useMemo, useState } from "react";
 import AiraOrb, { type OrbState } from "./AiraOrb";
 import { useChat } from "@/hooks/useChat";
 import { useSpeechRecognition } from "@/hooks/useSpeechRecognition";
-import { useSpeechSynthesis } from "@/hooks/useSpeechSynthesis";
+import type { useSpeechSynthesis } from "@/hooks/useSpeechSynthesis";
 
-export default function VoiceMode() {
+export default function VoiceMode({ tts }: { tts: ReturnType<typeof useSpeechSynthesis> }) {
   const [sttSupported, setSttSupported] = useState(true);
-  const tts = useSpeechSynthesis();
-  const { messages, loading, error, sendMessage } = useChat((finalText) => {
-    tts.speak(finalText);
-  });
+  const { messages, loading, streaming, busy, error, sendMessage, stopGenerating } = useChat(
+    (finalText) => {
+      tts.speak(finalText);
+    },
+  );
   const stt = useSpeechRecognition((text) => {
     sendMessage(text);
   });
@@ -39,6 +40,14 @@ export default function VoiceMode() {
           ? "speaking"
           : "idle";
 
+  const statusText: Record<OrbState, string> = {
+    idle: "Tap to talk",
+    listening: "Listening...",
+    thinking: "Thinking...",
+    speaking: "Speaking...",
+    error: "Something went wrong",
+  };
+
   function handleMicClick() {
     if (tts.speaking) tts.stop();
     if (stt.listening) {
@@ -58,6 +67,7 @@ export default function VoiceMode() {
       </div>
 
       <AiraOrb state={orbState} />
+      <p className="-mt-6 text-sm text-muted">{statusText[orbState]}</p>
 
       <div className="min-h-[3.5rem] max-w-md space-y-1">
         {stt.listening && stt.interimTranscript && (
@@ -66,9 +76,7 @@ export default function VoiceMode() {
         {!stt.listening && lastUser && (
           <p className="text-xs text-muted">You said: &quot;{lastUser.content}&quot;</p>
         )}
-        {lastAssistant?.content && (
-          <p className="text-sm">{lastAssistant.content}</p>
-        )}
+        {lastAssistant?.content && <p className="text-sm">{lastAssistant.content}</p>}
       </div>
 
       {errorMessage && (
@@ -84,7 +92,7 @@ export default function VoiceMode() {
         </div>
       )}
 
-      <div className="flex items-center gap-4">
+      <div className="flex items-center gap-3">
         <button
           onClick={handleMicClick}
           disabled={!sttSupported}
@@ -97,12 +105,39 @@ export default function VoiceMode() {
           <MicIcon />
         </button>
 
-        {tts.speaking && (
+        {(streaming || loading) && (
           <button
-            onClick={tts.stop}
+            onClick={stopGenerating}
             className="rounded-full border border-card-border bg-background px-4 py-2 text-sm text-foreground hover:bg-card"
           >
-            Stop speaking
+            Stop
+          </button>
+        )}
+
+        {tts.speaking && (
+          <>
+            <button
+              onClick={tts.togglePause}
+              className="rounded-full border border-card-border bg-background px-4 py-2 text-sm text-foreground hover:bg-card"
+            >
+              {tts.paused ? "Resume" : "Pause"}
+            </button>
+            <button
+              onClick={tts.stop}
+              className="rounded-full border border-card-border bg-background px-4 py-2 text-sm text-foreground hover:bg-card"
+            >
+              Stop speaking
+            </button>
+          </>
+        )}
+
+        {!busy && !tts.speaking && lastAssistant?.content && (
+          <button
+            onClick={() => tts.speak(lastAssistant.content)}
+            className="rounded-full border border-card-border bg-background px-4 py-2 text-sm text-foreground hover:bg-card"
+            title="Replay last response"
+          >
+            Replay
           </button>
         )}
       </div>

@@ -21,7 +21,9 @@ export function useSpeechRecognition(onFinalResult: (text: string) => void) {
   const [error, setError] = useState<string | null>(null);
   const recognitionRef = useRef<SpeechRecognitionLike | null>(null);
   const onFinalResultRef = useRef(onFinalResult);
-  onFinalResultRef.current = onFinalResult;
+  useEffect(() => {
+    onFinalResultRef.current = onFinalResult;
+  });
 
   useEffect(() => {
     if (!supported) return;

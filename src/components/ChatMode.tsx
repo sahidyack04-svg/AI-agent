@@ -2,11 +2,14 @@
 
 import { useEffect, useRef, useState } from "react";
 import { useChat } from "@/hooks/useChat";
-import { useSpeechSynthesis } from "@/hooks/useSpeechSynthesis";
+import type { useSpeechSynthesis } from "@/hooks/useSpeechSynthesis";
 
-export default function ChatMode() {
-  const { messages, loading, error, sendMessage } = useChat();
-  const tts = useSpeechSynthesis();
+function formatTime(ts: number) {
+  return new Date(ts).toLocaleTimeString(undefined, { hour: "2-digit", minute: "2-digit" });
+}
+
+export default function ChatMode({ tts }: { tts: ReturnType<typeof useSpeechSynthesis> }) {
+  const { messages, loading, streaming, busy, error, sendMessage, stopGenerating } = useChat();
   const [input, setInput] = useState("");
   const [speakingIndex, setSpeakingIndex] = useState<number | null>(null);
   const scrollRef = useRef<HTMLDivElement>(null);
@@ -35,28 +38,39 @@ export default function ChatMode() {
         {messages.map((m, i) => (
           <div
             key={i}
-            className={`flex max-w-[85%] items-end gap-2 ${m.role === "user" ? "ml-auto flex-row-reverse" : ""}`}
+            className={`flex max-w-[85%] flex-col gap-1 ${m.role === "user" ? "ml-auto items-end" : "items-start"}`}
           >
-            <div
-              className={`rounded-xl px-3 py-2 text-sm whitespace-pre-wrap ${
-                m.role === "user"
-                  ? "bg-gradient-to-br from-accent-blue to-accent-violet text-white"
-                  : "bg-background border border-card-border"
-              }`}
-            >
-              {m.content || (loading && i === messages.length - 1 ? "…" : "")}
-            </div>
-            {m.role === "assistant" && m.content && tts.supported && (
-              <button
-                onClick={() => (speakingIndex === i ? tts.stop() : replay(i, m.content))}
-                title={speakingIndex === i ? "Stop" : "Play"}
-                className="mb-1 shrink-0 rounded-full border border-card-border p-1.5 text-muted hover:text-foreground"
+            <div className={`flex items-end gap-2 ${m.role === "user" ? "flex-row-reverse" : ""}`}>
+              <div
+                className={`rounded-xl px-3 py-2 text-sm whitespace-pre-wrap ${
+                  m.role === "user"
+                    ? "bg-gradient-to-br from-accent-blue to-accent-violet text-white"
+                    : "bg-background border border-card-border"
+                }`}
               >
-                {speakingIndex === i ? <StopIcon /> : <SpeakerIcon />}
-              </button>
-            )}
+                {m.content || (loading && i === messages.length - 1 ? "…" : "")}
+              </div>
+              {m.role === "assistant" && m.content && tts.supported && (
+                <button
+                  onClick={() => (speakingIndex === i ? tts.stop() : replay(i, m.content))}
+                  title={speakingIndex === i ? "Stop" : "Play"}
+                  className="shrink-0 rounded-full border border-card-border p-1.5 text-muted hover:text-foreground"
+                >
+                  {speakingIndex === i ? <StopIcon /> : <SpeakerIcon />}
+                </button>
+              )}
+            </div>
+            <span className="px-1 text-[10px] text-muted">{formatTime(m.createdAt)}</span>
           </div>
         ))}
+        {streaming && (
+          <button
+            onClick={stopGenerating}
+            className="rounded-full border border-card-border bg-background px-3 py-1 text-xs text-muted hover:text-foreground"
+          >
+            Stop generating
+          </button>
+        )}
       </div>
 
       {error && (
@@ -78,12 +92,12 @@ export default function ChatMode() {
           value={input}
           onChange={(e) => setInput(e.target.value)}
           placeholder="Type a message…"
-          disabled={loading}
+          disabled={busy}
           className="flex-1 rounded-lg border border-card-border bg-background px-3 py-2 text-sm outline-none focus:ring-2 focus:ring-accent-blue disabled:opacity-60"
         />
         <button
           type="submit"
-          disabled={loading || !input.trim()}
+          disabled={busy || !input.trim()}
           className="rounded-lg bg-gradient-to-br from-accent-blue to-accent-violet px-4 py-2 text-sm font-medium text-white disabled:opacity-50"
         >
           Send

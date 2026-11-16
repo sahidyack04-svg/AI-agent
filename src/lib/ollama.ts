@@ -3,11 +3,15 @@ const OLLAMA_MODEL = process.env.OLLAMA_MODEL ?? "llama3.2:3b";
 
 export type ChatMessage = { role: "system" | "user" | "assistant"; content: string };
 
-export async function* streamOllamaChat(messages: ChatMessage[]): AsyncGenerator<string> {
+export async function* streamOllamaChat(
+  messages: ChatMessage[],
+  signal?: AbortSignal,
+): AsyncGenerator<string> {
   const res = await fetch(`${OLLAMA_HOST}/api/chat`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ model: OLLAMA_MODEL, messages, stream: true }),
+    signal,
   });
 
   if (!res.ok || !res.body) {

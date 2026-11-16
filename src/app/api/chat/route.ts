@@ -56,13 +56,16 @@ export async function POST(req: Request) {
   const stream = new ReadableStream<Uint8Array>({
     async start(controller) {
       try {
-        for await (const chunk of streamOllamaChat(messages)) {
+        for await (const chunk of streamOllamaChat(messages, req.signal)) {
           fullResponse += chunk;
           controller.enqueue(encoder.encode(chunk));
         }
       } catch (err) {
-        const errMsg = err instanceof Error ? err.message : "Unknown error talking to Ollama";
-        controller.enqueue(encoder.encode(`\n\n[AIRA error: ${errMsg}]`));
+        const isAbort = err instanceof Error && err.name === "AbortError";
+        if (!isAbort) {
+          const errMsg = err instanceof Error ? err.message : "Unknown error talking to Ollama";
+          controller.enqueue(encoder.encode(`\n\n[AIRA error: ${errMsg}]`));
+        }
       } finally {
         if (fullResponse.trim()) {
           await prisma.conversationMessage.create({
@@ -85,4 +88,9 @@ export async function GET() {
     take: 100,
   });
   return Response.json(history);
+}
+
+export async function DELETE() {
+  await prisma.conversationMessage.deleteMany({});
+  return Response.json({ ok: true });
 }

@@ -3,12 +3,25 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { isSpeechSynthesisSupported } from "@/lib/speech";
 
-export function useSpeechSynthesis() {
+export function useSpeechSynthesis(options?: { rate?: number; voiceURI?: string | null }) {
   const supported = isSpeechSynthesisSupported();
   const [speaking, setSpeaking] = useState(false);
   const [paused, setPaused] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [voices, setVoices] = useState<SpeechSynthesisVoice[]>([]);
   const utteranceRef = useRef<SpeechSynthesisUtterance | null>(null);
+  const optionsRef = useRef(options);
+  useEffect(() => {
+    optionsRef.current = options;
+  });
+
+  useEffect(() => {
+    if (!supported) return;
+    const loadVoices = () => setVoices(window.speechSynthesis.getVoices());
+    loadVoices();
+    window.speechSynthesis.addEventListener("voiceschanged", loadVoices);
+    return () => window.speechSynthesis.removeEventListener("voiceschanged", loadVoices);
+  }, [supported]);
 
   useEffect(() => {
     return () => {
@@ -17,21 +30,30 @@ export function useSpeechSynthesis() {
   }, [supported]);
 
   const speak = useCallback(
-    (text: string) => {
+    (text: string, overrides?: { rate?: number; voiceURI?: string | null }) => {
       if (!supported || !text.trim()) return;
       window.speechSynthesis.cancel();
+      const rate = overrides?.rate ?? optionsRef.current?.rate ?? 1;
+      const voiceURI = overrides?.voiceURI ?? optionsRef.current?.voiceURI ?? null;
+
       const utterance = new SpeechSynthesisUtterance(text);
-      utterance.rate = 1;
+      utterance.rate = rate;
       utterance.pitch = 1;
+      if (voiceURI) {
+        const match = window.speechSynthesis.getVoices().find((v) => v.voiceURI === voiceURI);
+        if (match) utterance.voice = match;
+      }
       utterance.onstart = () => {
         setSpeaking(true);
         setPaused(false);
         setError(null);
       };
       utterance.onend = () => setSpeaking(false);
-      utterance.onerror = () => {
+      utterance.onerror = (ev) => {
         setSpeaking(false);
-        setError("Couldn't play the spoken response.");
+        if (ev.error !== "interrupted" && ev.error !== "canceled") {
+          setError("Couldn't play the spoken response.");
+        }
       };
       utteranceRef.current = utterance;
       window.speechSynthesis.speak(utterance);
@@ -57,5 +79,5 @@ export function useSpeechSynthesis() {
     }
   }, [supported, paused]);
 
-  return { supported, speaking, paused, error, speak, stop, togglePause };
+  return { supported, speaking, paused, error, voices, speak, stop, togglePause };
 }
