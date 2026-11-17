@@ -52,9 +52,10 @@ function MemorySection() {
 
   async function clearConversation() {
     setClearing(true);
-    await fetch("/api/chat", { method: "DELETE" });
+    await fetch("/api/conversations", { method: "DELETE" });
     setClearing(false);
     setConfirmClear(false);
+    window.location.reload();
   }
 
   return (
@@ -95,11 +96,11 @@ function MemorySection() {
         <p className="text-sm">Conversation history</p>
         {!confirmClear ? (
           <button onClick={() => setConfirmClear(true)} className="mt-2 rounded-lg border border-red-500/30 px-3 py-1.5 text-xs text-red-500 hover:bg-red-500/10">
-            Clear all conversation history
+            Delete ALL conversations
           </button>
         ) : (
           <div className="mt-2 flex items-center gap-2 text-xs">
-            <span>This permanently deletes all chat messages. Are you sure?</span>
+            <span>This permanently deletes every conversation and message. Are you sure?</span>
             <button disabled={clearing} onClick={clearConversation} className="rounded-lg bg-red-500 px-2 py-1 text-white">
               {clearing ? "Clearing…" : "Yes, clear it"}
             </button>
@@ -111,20 +112,52 @@ function MemorySection() {
   );
 }
 
+const LANGUAGES = [
+  { code: "en-US", label: "English (US)" },
+  { code: "en-GB", label: "English (UK)" },
+  { code: "en-IN", label: "English (India)" },
+  { code: "ta-IN", label: "Tamil" },
+  { code: "hi-IN", label: "Hindi" },
+  { code: "es-ES", label: "Spanish" },
+  { code: "fr-FR", label: "French" },
+];
+
 export default function SettingsPanel() {
   const { settings, update } = useSettings();
   const tts = useSpeechSynthesis();
   const [stt, setStt] = useState(false);
   const [ttsSupported, setTtsSupported] = useState(false);
+  const [nameDraft, setNameDraft] = useState(settings.userName ?? "");
 
   useEffect(() => {
     setStt(isSpeechRecognitionSupported());
     setTtsSupported(isSpeechSynthesisSupported());
   }, []);
 
+  useEffect(() => {
+    setNameDraft(settings.userName ?? "");
+  }, [settings.userName]);
+
   return (
     <div className="space-y-5 rounded-2xl border border-card-border bg-card p-5">
       <h2 className="text-sm font-medium">Settings</h2>
+
+      <div className="space-y-2">
+        <p className="text-sm">Your name</p>
+        <div className="flex gap-2">
+          <input
+            value={nameDraft}
+            onChange={(e) => setNameDraft(e.target.value)}
+            className="flex-1 rounded-lg border border-card-border bg-background px-2 py-1.5 text-sm"
+          />
+          <button
+            onClick={() => nameDraft.trim() && update({ userName: nameDraft.trim() })}
+            className="rounded-lg border border-card-border px-3 py-1.5 text-xs hover:bg-background"
+          >
+            Save
+          </button>
+        </div>
+      </div>
 
       <div className="flex items-center justify-between">
         <div>
@@ -166,12 +199,45 @@ export default function SettingsPanel() {
             onChange={(e) => update({ speechRate: Number(e.target.value) })}
             className="w-full"
           />
+
+          <p className="text-sm">Speech volume: {Math.round(settings.speechVolume * 100)}%</p>
+          <input
+            type="range"
+            min={0}
+            max={1}
+            step={0.1}
+            value={settings.speechVolume}
+            onChange={(e) => update({ speechVolume: Number(e.target.value) })}
+            className="w-full"
+          />
+
           <button
-            onClick={() => tts.speak("Hi, I'm AIRA. This is how I sound.", { rate: settings.speechRate, voiceURI: settings.preferredVoice })}
+            onClick={() =>
+              tts.speak("Hi, I'm AIRA. This is how I sound.", {
+                rate: settings.speechRate,
+                volume: settings.speechVolume,
+                voiceURI: settings.preferredVoice,
+              })
+            }
             className="rounded-lg border border-card-border px-3 py-1.5 text-xs hover:bg-background"
           >
             Test voice
           </button>
+        </div>
+      )}
+
+      {stt && (
+        <div className="space-y-2">
+          <p className="text-sm">Speech recognition language</p>
+          <select
+            value={settings.speechLang}
+            onChange={(e) => update({ speechLang: e.target.value })}
+            className="w-full rounded-lg border border-card-border bg-background px-2 py-1.5 text-sm"
+          >
+            {LANGUAGES.map((l) => (
+              <option key={l.code} value={l.code}>{l.label}</option>
+            ))}
+          </select>
         </div>
       )}
 

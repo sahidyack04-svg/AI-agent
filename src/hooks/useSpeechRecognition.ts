@@ -14,7 +14,7 @@ const ERROR_MESSAGES: Record<string, string> = {
   network: "A network error interrupted speech recognition.",
 };
 
-export function useSpeechRecognition(onFinalResult: (text: string) => void) {
+export function useSpeechRecognition(onFinalResult: (text: string) => void, lang = "en-US") {
   const supported = isSpeechRecognitionSupported();
   const [listening, setListening] = useState(false);
   const [interimTranscript, setInterimTranscript] = useState("");
@@ -30,7 +30,7 @@ export function useSpeechRecognition(onFinalResult: (text: string) => void) {
     const Ctor = getSpeechRecognitionCtor();
     if (!Ctor) return;
     const recognition = new Ctor();
-    recognition.lang = "en-US";
+    recognition.lang = lang;
     recognition.continuous = false;
     recognition.interimResults = true;
 
@@ -68,7 +68,7 @@ export function useSpeechRecognition(onFinalResult: (text: string) => void) {
     return () => {
       recognition.abort();
     };
-  }, [supported]);
+  }, [supported, lang]);
 
   const start = useCallback(() => {
     if (!recognitionRef.current) return;

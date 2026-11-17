@@ -4,10 +4,13 @@ import { useCallback, useEffect, useState } from "react";
 
 export type Settings = {
   id: number;
+  userName: string | null;
   voiceEnabled: boolean;
   autoGreeting: boolean;
   preferredVoice: string | null;
   speechRate: number;
+  speechVolume: number;
+  speechLang: string;
   theme: "system" | "light" | "dark";
   galaxyIntensity: "off" | "low" | "medium" | "high";
   latitude: number | null;
@@ -17,10 +20,13 @@ export type Settings = {
 
 const DEFAULTS: Settings = {
   id: 1,
+  userName: null,
   voiceEnabled: true,
   autoGreeting: true,
   preferredVoice: null,
   speechRate: 1,
+  speechVolume: 1,
+  speechLang: "en-US",
   theme: "system",
   galaxyIntensity: "medium",
   latitude: null,

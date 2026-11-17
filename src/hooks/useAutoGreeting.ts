@@ -9,11 +9,12 @@ type TtsHook = ReturnType<typeof useSpeechSynthesis>;
 export function useAutoGreeting(settings: Settings, settingsLoaded: boolean, tts: TtsHook) {
   const [bootstrapped, setBootstrapped] = useState(false);
   const [greetingText, setGreetingText] = useState<string | null>(null);
+  const [greetingConversationId, setGreetingConversationId] = useState<number | null>(null);
   const [voiceBlocked, setVoiceBlocked] = useState(false);
   const ranRef = useRef(false);
 
   useEffect(() => {
-    if (!settingsLoaded || ranRef.current) return;
+    if (!settingsLoaded || !settings.userName || ranRef.current) return;
     ranRef.current = true;
 
     (async () => {
@@ -27,8 +28,13 @@ export function useAutoGreeting(settings: Settings, settingsLoaded: boolean, tts
         if (data.inserted) {
           const text = data.message.content as string;
           setGreetingText(text);
+          setGreetingConversationId(data.conversationId);
           if (settings.voiceEnabled && tts.supported) {
-            tts.speak(text, { rate: settings.speechRate, voiceURI: settings.preferredVoice });
+            tts.speak(text, {
+              rate: settings.speechRate,
+              volume: settings.speechVolume,
+              voiceURI: settings.preferredVoice,
+            });
             setTimeout(() => {
               if (!tts.speaking && !tts.error) setVoiceBlocked(true);
             }, 900);
@@ -43,14 +49,18 @@ export function useAutoGreeting(settings: Settings, settingsLoaded: boolean, tts
     // Intentionally runs only once, when settings finish loading — not on every
     // settings/tts change, which would re-trigger the greeting insert attempt.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [settingsLoaded]);
+  }, [settingsLoaded, settings.userName]);
 
   function enableVoice() {
     setVoiceBlocked(false);
     if (greetingText) {
-      tts.speak(greetingText, { rate: settings.speechRate, voiceURI: settings.preferredVoice });
+      tts.speak(greetingText, {
+        rate: settings.speechRate,
+        volume: settings.speechVolume,
+        voiceURI: settings.preferredVoice,
+      });
     }
   }
 
-  return { bootstrapped, greetingText, voiceBlocked, enableVoice };
+  return { bootstrapped, greetingText, greetingConversationId, voiceBlocked, enableVoice };
 }

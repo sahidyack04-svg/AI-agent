@@ -17,10 +17,13 @@ export async function PUT(req: Request) {
   const body = await req.json();
 
   const allowed = [
+    "userName",
     "voiceEnabled",
     "autoGreeting",
     "preferredVoice",
     "speechRate",
+    "speechVolume",
+    "speechLang",
     "theme",
     "galaxyIntensity",
     "latitude",

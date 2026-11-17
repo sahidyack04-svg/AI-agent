@@ -6,11 +6,35 @@ generator client {
   provider = "prisma-client-js"
 }
 
+model Conversation {
+  id        Int                   @id @default(autoincrement())
+  title     String                @default("New chat")
+  createdAt DateTime              @default(now())
+  updatedAt DateTime              @updatedAt
+  messages  ConversationMessage[]
+}
+
 model ConversationMessage {
-  id        Int      @id @default(autoincrement())
-  role      String // "user" | "assistant"
-  content   String
-  createdAt DateTime @default(now())
+  id             Int           @id @default(autoincrement())
+  conversationId Int?
+  conversation   Conversation? @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+  role           String // "user" | "assistant"
+  content        String
+  attachments    Attachment[]
+  createdAt      DateTime      @default(now())
+}
+
+model Attachment {
+  id            Int                  @id @default(autoincrement())
+  messageId     Int
+  message       ConversationMessage  @relation(fields: [messageId], references: [id], onDelete: Cascade)
+  fileName      String
+  mimeType      String
+  sizeBytes     Int
+  extractedText String?
+  dataBase64    String?
+  parseError    String?
+  createdAt     DateTime             @default(now())
 }
 
 model MemoryEntry {
@@ -93,10 +117,13 @@ model StudyGoal {
 
 model Settings {
   id               Int      @id @default(1)
+  userName         String?
   voiceEnabled     Boolean  @default(true)
   autoGreeting     Boolean  @default(true)
   preferredVoice   String?
   speechRate       Float    @default(1)
+  speechVolume     Float    @default(1)
+  speechLang       String   @default("en-US")
   theme            String   @default("system") // "system" | "light" | "dark"
   galaxyIntensity  String   @default("medium") // "off" | "low" | "medium" | "high"
   latitude         Float?

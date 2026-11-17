@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { isSpeechSynthesisSupported } from "@/lib/speech";
 
-export function useSpeechSynthesis(options?: { rate?: number; voiceURI?: string | null }) {
+export function useSpeechSynthesis(options?: { rate?: number; volume?: number; voiceURI?: string | null }) {
   const supported = isSpeechSynthesisSupported();
   const [speaking, setSpeaking] = useState(false);
   const [paused, setPaused] = useState(false);
@@ -30,14 +30,16 @@ export function useSpeechSynthesis(options?: { rate?: number; voiceURI?: string 
   }, [supported]);
 
   const speak = useCallback(
-    (text: string, overrides?: { rate?: number; voiceURI?: string | null }) => {
+    (text: string, overrides?: { rate?: number; volume?: number; voiceURI?: string | null }) => {
       if (!supported || !text.trim()) return;
       window.speechSynthesis.cancel();
       const rate = overrides?.rate ?? optionsRef.current?.rate ?? 1;
+      const volume = overrides?.volume ?? optionsRef.current?.volume ?? 1;
       const voiceURI = overrides?.voiceURI ?? optionsRef.current?.voiceURI ?? null;
 
       const utterance = new SpeechSynthesisUtterance(text);
       utterance.rate = rate;
+      utterance.volume = volume;
       utterance.pitch = 1;
       if (voiceURI) {
         const match = window.speechSynthesis.getVoices().find((v) => v.voiceURI === voiceURI);

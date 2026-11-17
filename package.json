@@ -13,10 +13,14 @@
     "@prisma/adapter-libsql": "^7.10.1",
     "@prisma/client": "7.10.1",
     "dotenv": "^18.0.10",
+    "jszip": "^3.10.2",
+    "mammoth": "^1.13.0",
     "next": "16.4.6",
+    "pdf-parse": "^2.4.5",
     "prisma": "7.10.1",
     "react": "19.3.0",
-    "react-dom": "19.3.0"
+    "react-dom": "19.3.0",
+    "xlsx": "https://cdn.sheetjs.com/xlsx-0.20.3/xlsx-0.20.3.tgz"
   },
   "devDependencies": {
     "@tailwindcss/turbopack": "4.3.3",

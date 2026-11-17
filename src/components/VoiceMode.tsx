@@ -6,16 +6,25 @@ import { useChat } from "@/hooks/useChat";
 import { useSpeechRecognition } from "@/hooks/useSpeechRecognition";
 import type { useSpeechSynthesis } from "@/hooks/useSpeechSynthesis";
 
-export default function VoiceMode({ tts }: { tts: ReturnType<typeof useSpeechSynthesis> }) {
+export default function VoiceMode({
+  conversationId,
+  tts,
+  speechLang,
+}: {
+  conversationId: number | null;
+  tts: ReturnType<typeof useSpeechSynthesis>;
+  speechLang: string;
+}) {
   const [sttSupported, setSttSupported] = useState(true);
   const { messages, loading, streaming, busy, error, sendMessage, stopGenerating } = useChat(
+    conversationId,
     (finalText) => {
       tts.speak(finalText);
     },
   );
   const stt = useSpeechRecognition((text) => {
     sendMessage(text);
-  });
+  }, speechLang);
 
   useEffect(() => {
     setSttSupported(stt.supported);

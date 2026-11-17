@@ -2,9 +2,26 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 
-export type ChatMsg = { role: "user" | "assistant"; content: string; createdAt: number };
+export type StagedAttachment = {
+  fileName: string;
+  mimeType: string;
+  sizeBytes: number;
+  extractedText: string | null;
+  truncated?: boolean;
+  isImage: boolean;
+  dataBase64: string | null;
+  error: string | null;
+};
 
-export function useChat(onAssistantComplete?: (text: string) => void) {
+export type ChatAttachment = { id: number; fileName: string; mimeType: string; parseError: string | null };
+export type ChatMsg = {
+  role: "user" | "assistant";
+  content: string;
+  createdAt: number;
+  attachments?: ChatAttachment[];
+};
+
+export function useChat(conversationId: number | null, onAssistantComplete?: (text: string) => void) {
   const [messages, setMessages] = useState<ChatMsg[]>([]);
   const [loading, setLoading] = useState(false); // waiting for the first token
   const [streaming, setStreaming] = useState(false); // tokens actively arriving
@@ -17,30 +34,30 @@ export function useChat(onAssistantComplete?: (text: string) => void) {
   const busy = loading || streaming;
 
   useEffect(() => {
-    fetch("/api/chat")
+    if (!conversationId) {
+      setMessages([]);
+      return;
+    }
+    fetch(`/api/conversations/${conversationId}`)
       .then((r) => r.json())
-      .then((history: { role: string; content: string; createdAt: string }[]) =>
+      .then((history: { role: string; content: string; createdAt: string; attachments: ChatAttachment[] }[]) =>
         setMessages(
           history.map((h) => ({
             role: h.role as "user" | "assistant",
             content: h.content,
             createdAt: new Date(h.createdAt).getTime(),
+            attachments: h.attachments,
           })),
         ),
       )
       .catch(() => {});
-  }, []);
+  }, [conversationId]);
 
-  const sendMessage = useCallback(
-    async (text: string) => {
-      const trimmed = text.trim();
-      if (!trimmed || busy) return;
+  const runRequest = useCallback(
+    async (payload: Record<string, unknown>, optimistic: ChatMsg[]) => {
+      if (!conversationId || busy) return;
       setError(null);
-      setMessages((m) => [
-        ...m,
-        { role: "user", content: trimmed, createdAt: Date.now() },
-        { role: "assistant", content: "", createdAt: Date.now() },
-      ]);
+      setMessages((m) => [...m, ...optimistic]);
       setLoading(true);
 
       const controller = new AbortController();
@@ -50,7 +67,7 @@ export function useChat(onAssistantComplete?: (text: string) => void) {
         const res = await fetch("/api/chat", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ message: trimmed }),
+          body: JSON.stringify({ conversationId, ...payload }),
           signal: controller.signal,
         });
 
@@ -84,7 +101,7 @@ export function useChat(onAssistantComplete?: (text: string) => void) {
           // user-initiated cancel; keep whatever partial text streamed in
         } else {
           setError(err instanceof Error ? err.message : "Something went wrong");
-          setMessages((m) => m.slice(0, -2));
+          setMessages((m) => m.slice(0, -optimistic.length));
         }
       } finally {
         setLoading(false);
@@ -92,17 +109,37 @@ export function useChat(onAssistantComplete?: (text: string) => void) {
         abortRef.current = null;
       }
     },
-    [busy],
+    [conversationId, busy],
   );
+
+  const sendMessage = useCallback(
+    (text: string, attachments?: StagedAttachment[]) => {
+      const trimmed = text.trim();
+      if (!trimmed && !attachments?.length) return;
+      return runRequest(
+        { message: trimmed, attachments },
+        [
+          {
+            role: "user",
+            content: trimmed,
+            createdAt: Date.now(),
+            attachments: attachments?.map((a, i) => ({ id: -i - 1, fileName: a.fileName, mimeType: a.mimeType, parseError: a.error })),
+          },
+          { role: "assistant", content: "", createdAt: Date.now() },
+        ],
+      );
+    },
+    [runRequest],
+  );
+
+  const regenerate = useCallback(() => {
+    setMessages((m) => (m[m.length - 1]?.role === "assistant" ? m.slice(0, -1) : m));
+    return runRequest({ regenerate: true }, [{ role: "assistant", content: "", createdAt: Date.now() }]);
+  }, [runRequest]);
 
   const stopGenerating = useCallback(() => {
     abortRef.current?.abort();
   }, []);
 
-  const clearHistory = useCallback(async () => {
-    await fetch("/api/chat", { method: "DELETE" });
-    setMessages([]);
-  }, []);
-
-  return { messages, loading, streaming, busy, error, sendMessage, stopGenerating, clearHistory };
+  return { messages, loading, streaming, busy, error, sendMessage, regenerate, stopGenerating };
 }

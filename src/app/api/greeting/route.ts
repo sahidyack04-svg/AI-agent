@@ -6,12 +6,13 @@ function startOfToday(): Date {
   return d;
 }
 
-function greetingForHour(hour: number): string {
-  if (hour < 5) return "Still up? I'm here if you need anything.";
-  if (hour < 12) return "Good morning! How are you doing today?";
-  if (hour < 17) return "Good afternoon! How's your day going so far?";
-  if (hour < 21) return "Good evening! How are you doing today?";
-  return "Winding down for the night? How are you doing?";
+function greetingForHour(hour: number, name: string | null): string {
+  const who = name ? `, ${name}` : "";
+  if (hour < 5) return `Still up${who}? I'm here if you need anything.`;
+  if (hour < 12) return `Good morning${who}! How are you doing today?`;
+  if (hour < 17) return `Good afternoon${who}! How's your day going so far?`;
+  if (hour < 21) return `Good evening${who}! How was your day today?`;
+  return `Winding down for the night${who}? How are you doing?`;
 }
 
 export async function POST() {
@@ -23,10 +24,22 @@ export async function POST() {
     return Response.json({ inserted: false, reason: "already_active_today" });
   }
 
-  const text = greetingForHour(new Date().getHours());
-  const message = await prisma.conversationMessage.create({
-    data: { role: "assistant", content: text },
-  });
+  const settings = await prisma.settings.findUnique({ where: { id: 1 } });
+  if (!settings?.userName) {
+    return Response.json({ inserted: false, reason: "not_onboarded" });
+  }
 
-  return Response.json({ inserted: true, message });
+  const text = greetingForHour(new Date().getHours(), settings.userName);
+
+  let conversation = await prisma.conversation.findFirst({ orderBy: { updatedAt: "desc" } });
+  if (!conversation) {
+    conversation = await prisma.conversation.create({ data: { title: "New chat" } });
+  }
+
+  const message = await prisma.conversationMessage.create({
+    data: { conversationId: conversation.id, role: "assistant", content: text },
+  });
+  await prisma.conversation.update({ where: { id: conversation.id }, data: { updatedAt: new Date() } });
+
+  return Response.json({ inserted: true, conversationId: conversation.id, message });
 }

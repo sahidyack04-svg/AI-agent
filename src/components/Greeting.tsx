@@ -2,15 +2,16 @@
 
 import { useEffect, useState } from "react";
 
-function greetingForHour(hour: number): string {
-  if (hour < 5) return "Still up? Burning the midnight oil.";
-  if (hour < 12) return "Good morning! How are you today?";
-  if (hour < 17) return "Good afternoon! Ready for today's tasks?";
-  if (hour < 21) return "Good evening! Shall we check your study progress?";
-  return "Winding down for the night?";
+function greetingForHour(hour: number, name: string | null): string {
+  const who = name ? `, ${name}` : "";
+  if (hour < 5) return `Still up${who}? Burning the midnight oil.`;
+  if (hour < 12) return `Good morning${who}!`;
+  if (hour < 17) return `Good afternoon${who}!`;
+  if (hour < 21) return `Good evening${who}!`;
+  return `Winding down for the night${who}?`;
 }
 
-export default function Greeting() {
+export default function Greeting({ userName = null }: { userName?: string | null }) {
   const [now, setNow] = useState<Date | null>(null);
 
   useEffect(() => {
@@ -33,7 +34,7 @@ export default function Greeting() {
 
   return (
     <div>
-      <h1 className="text-2xl font-semibold tracking-tight">{greetingForHour(now.getHours())}</h1>
+      <h1 className="text-2xl font-semibold tracking-tight">{greetingForHour(now.getHours(), userName)}</h1>
       <p className="mt-1 text-sm text-muted">
         {dateStr} · {timeStr}
       </p>
