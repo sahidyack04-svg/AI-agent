@@ -5,6 +5,7 @@ import { useSettings } from "@/hooks/useSettings";
 import { useSpeechSynthesis } from "@/hooks/useSpeechSynthesis";
 import { setTheme, type ThemeChoice } from "@/lib/theme";
 import { isSpeechRecognitionSupported, isSpeechSynthesisSupported } from "@/lib/speech";
+import { INTEREST_CATALOG } from "@/lib/discoverySources";
 
 type MemoryEntry = { id: number; label: string; content: string; pinned: boolean };
 
@@ -19,6 +20,80 @@ function Toggle({ checked, onChange }: { checked: boolean; onChange: (v: boolean
         style={{ transform: checked ? "translateX(22px)" : "translateX(2px)" }}
       />
     </button>
+  );
+}
+
+type InterestRow = { id: number; label: string; isCustom: boolean };
+
+function InterestsSection() {
+  const [interests, setInterests] = useState<InterestRow[]>([]);
+  const [custom, setCustom] = useState("");
+
+  function load() {
+    fetch("/api/interests").then((r) => r.json()).then(setInterests);
+  }
+  useEffect(load, []);
+
+  async function add(label: string) {
+    if (!label.trim()) return;
+    await fetch("/api/interests", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ label: label.trim() }),
+    });
+    setCustom("");
+    load();
+  }
+
+  async function remove(id: number) {
+    await fetch(`/api/interests?id=${id}`, { method: "DELETE" });
+    load();
+  }
+
+  const selectedLabels = new Set(interests.map((i) => i.label));
+
+  return (
+    <div className="border-t border-card-border pt-4 space-y-3">
+      <p className="text-sm">Your interests</p>
+      <p className="text-xs text-muted">Used to personalize the Discover for Me feed.</p>
+
+      {interests.length === 0 ? (
+        <p className="text-xs text-muted">None selected yet.</p>
+      ) : (
+        <div className="flex flex-wrap gap-1.5">
+          {interests.map((i) => (
+            <span key={i.id} className="flex items-center gap-1 rounded-full bg-background px-2 py-0.5 text-xs">
+              {i.label}
+              <button onClick={() => remove(i.id)} className="text-muted hover:text-red-500">×</button>
+            </span>
+          ))}
+        </div>
+      )}
+
+      <div className="flex flex-wrap gap-1.5">
+        {INTEREST_CATALOG.filter((label) => !selectedLabels.has(label)).map((label) => (
+          <button
+            key={label}
+            onClick={() => add(label)}
+            className="rounded-full border border-card-border px-2 py-0.5 text-xs text-muted hover:text-foreground"
+          >
+            + {label}
+          </button>
+        ))}
+      </div>
+
+      <div className="flex gap-2">
+        <input
+          value={custom}
+          onChange={(e) => setCustom(e.target.value)}
+          placeholder="Other interest…"
+          className="flex-1 rounded-lg border border-card-border bg-background px-2 py-1.5 text-xs"
+        />
+        <button onClick={() => add(custom)} className="rounded-lg border border-card-border px-3 py-1.5 text-xs hover:bg-background">
+          Add
+        </button>
+      </div>
+    </div>
   );
 }
 
@@ -112,6 +187,176 @@ function MemorySection() {
   );
 }
 
+type WhatsAppStatus = {
+  accessToken: boolean;
+  phoneNumberId: boolean;
+  recipientNumber: boolean;
+  templateName: string;
+  templateLang: string;
+  configured: boolean;
+};
+
+function StatusDot({ ok }: { ok: boolean }) {
+  return <span className={`inline-block h-2 w-2 rounded-full ${ok ? "bg-green-500" : "bg-red-500"}`} />;
+}
+
+function WhatsAppSection() {
+  const { settings, update } = useSettings();
+  const [status, setStatus] = useState<WhatsAppStatus | null>(null);
+  const [testResult, setTestResult] = useState<string | null>(null);
+  const [testing, setTesting] = useState(false);
+
+  function load() {
+    fetch("/api/whatsapp/status").then((r) => r.json()).then(setStatus);
+  }
+  useEffect(load, []);
+
+  async function sendTest() {
+    setTesting(true);
+    setTestResult(null);
+    try {
+      const res = await fetch("/api/whatsapp/test", { method: "POST" });
+      const data = await res.json();
+      setTestResult(res.ok ? `Sent ✓ (message id ${data.messageId})` : `Failed: ${data.error}`);
+    } catch {
+      setTestResult("Failed: request error");
+    } finally {
+      setTesting(false);
+    }
+  }
+
+  if (!status) return null;
+
+  return (
+    <div className="border-t border-card-border pt-4 space-y-3">
+      <div className="flex items-center justify-between">
+        <p className="text-sm">WhatsApp reminders</p>
+        <span className="flex items-center gap-1.5 text-xs text-muted">
+          <StatusDot ok={status.configured} /> {status.configured ? "Configured" : "Not configured"}
+        </span>
+      </div>
+
+      <ul className="space-y-1 text-xs text-muted">
+        <li><StatusDot ok={status.accessToken} /> WHATSAPP_ACCESS_TOKEN</li>
+        <li><StatusDot ok={status.phoneNumberId} /> WHATSAPP_PHONE_NUMBER_ID</li>
+        <li><StatusDot ok={status.recipientNumber} /> WHATSAPP_RECIPIENT_NUMBER</li>
+        <li>Template: {status.templateName} ({status.templateLang})</li>
+      </ul>
+
+      {!status.configured && (
+        <details className="text-xs text-muted">
+          <summary className="cursor-pointer text-foreground">How to set this up (requires a Meta Developer account)</summary>
+          <ol className="mt-2 ml-4 list-decimal space-y-1">
+            <li>Create a free Meta Developer account at developers.facebook.com and create an App with the WhatsApp product added.</li>
+            <li>Meta gives you a test Phone Number ID and a temporary access token (24h) — for a permanent token, create a System User in Business Settings.</li>
+            <li>Under WhatsApp → API Setup, add your own phone number as a verified test recipient (you&apos;ll get an OTP to confirm it).</li>
+            <li>For anything beyond the default &quot;hello_world&quot; sample template, create and submit a message template (e.g. a &quot;reminder_notification&quot; utility template with a text placeholder) for Meta&apos;s approval.</li>
+            <li>Set WHATSAPP_ACCESS_TOKEN, WHATSAPP_PHONE_NUMBER_ID, WHATSAPP_RECIPIENT_NUMBER (E.164 format, e.g. +91...), and optionally WHATSAPP_TEMPLATE_NAME / WHATSAPP_TEMPLATE_LANG in .env, then restart the app.</li>
+          </ol>
+        </details>
+      )}
+
+      <button
+        onClick={sendTest}
+        disabled={!status.configured || testing}
+        className="rounded-lg border border-card-border px-3 py-1.5 text-xs hover:bg-background disabled:opacity-50"
+      >
+        {testing ? "Sending…" : "Send test message"}
+      </button>
+      {testResult && <p className="text-xs text-muted">{testResult}</p>}
+
+      <div className="flex items-center justify-between border-t border-card-border pt-3">
+        <div>
+          <p className="text-sm">Daily discovery summary via WhatsApp</p>
+          <p className="text-xs text-muted">Sends a short digest of your Discover for Me feed.</p>
+        </div>
+        <Toggle checked={settings.whatsappDiscoverySummary} onChange={(v) => update({ whatsappDiscoverySummary: v })} />
+      </div>
+      {settings.whatsappDiscoverySummary && (
+        <div className="flex items-center gap-2">
+          <label className="text-xs text-muted">Delivery time</label>
+          <input
+            type="time"
+            value={settings.discoverySummaryTime}
+            onChange={(e) => update({ discoverySummaryTime: e.target.value })}
+            className="rounded-lg border border-card-border bg-background px-2 py-1 text-xs"
+          />
+        </div>
+      )}
+    </div>
+  );
+}
+
+type ReminderRow = {
+  id: number;
+  text: string;
+  dueAt: string;
+  channel: string;
+  repeat: string;
+  status: string;
+  lastError: string | null;
+};
+
+function RemindersSection() {
+  const [reminders, setReminders] = useState<ReminderRow[]>([]);
+
+  function load() {
+    fetch("/api/reminders").then((r) => r.json()).then(setReminders);
+  }
+  useEffect(load, []);
+
+  async function act(id: number, action: "confirm" | "cancel") {
+    await fetch("/api/reminders", {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ id, action }),
+    });
+    load();
+  }
+
+  async function remove(id: number) {
+    await fetch(`/api/reminders?id=${id}`, { method: "DELETE" });
+    load();
+  }
+
+  if (reminders.length === 0) {
+    return (
+      <div className="border-t border-card-border pt-4">
+        <p className="text-sm">Reminders</p>
+        <p className="mt-1 text-xs text-muted">None yet — ask AIRA in chat, e.g. &quot;remind me on WhatsApp to study Biology at 6pm&quot;.</p>
+      </div>
+    );
+  }
+
+  return (
+    <div className="border-t border-card-border pt-4 space-y-2">
+      <p className="text-sm">Reminders</p>
+      <ul className="space-y-1.5">
+        {reminders.map((r) => (
+          <li key={r.id} className="rounded-lg bg-background px-3 py-2 text-xs">
+            <div className="flex items-center justify-between gap-2">
+              <span>
+                {r.text} — {new Date(r.dueAt).toLocaleString()} ({r.channel}{r.repeat !== "once" ? `, ${r.repeat}` : ""})
+              </span>
+              <span className="shrink-0 text-muted">{r.status}</span>
+            </div>
+            {r.lastError && <p className="mt-1 text-red-500">Last error: {r.lastError}</p>}
+            <div className="mt-1 flex gap-2">
+              {r.status === "pending_confirmation" && (
+                <button onClick={() => act(r.id, "confirm")} className="text-accent-blue hover:underline">Confirm</button>
+              )}
+              {(r.status === "scheduled" || r.status === "pending_confirmation") && (
+                <button onClick={() => act(r.id, "cancel")} className="text-muted hover:text-red-500">Cancel</button>
+              )}
+              <button onClick={() => remove(r.id)} className="text-muted hover:text-red-500">Delete</button>
+            </div>
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+}
+
 const LANGUAGES = [
   { code: "en-US", label: "English (US)" },
   { code: "en-GB", label: "English (UK)" },
@@ -146,6 +391,8 @@ export default function SettingsPanel() {
         <p className="text-sm">Your name</p>
         <div className="flex gap-2">
           <input
+            autoComplete="off"
+            name="aira-settings-name"
             value={nameDraft}
             onChange={(e) => setNameDraft(e.target.value)}
             className="flex-1 rounded-lg border border-card-border bg-background px-2 py-1.5 text-sm"
@@ -286,7 +533,10 @@ export default function SettingsPanel() {
         )}
       </div>
 
+      <InterestsSection />
       <MemorySection />
+      <WhatsAppSection />
+      <RemindersSection />
 
       <div className="border-t border-card-border pt-4">
         <p className="text-sm">AI model</p>

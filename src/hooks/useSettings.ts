@@ -16,6 +16,8 @@ export type Settings = {
   latitude: number | null;
   longitude: number | null;
   locationLabel: string | null;
+  whatsappDiscoverySummary: boolean;
+  discoverySummaryTime: string;
 };
 
 const DEFAULTS: Settings = {
@@ -32,22 +34,54 @@ const DEFAULTS: Settings = {
   latitude: null,
   longitude: null,
   locationLabel: null,
+  whatsappDiscoverySummary: false,
+  discoverySummaryTime: "08:00",
 };
 
+// Every useSettings() call shares this module-scoped store instead of fetching
+// its own independent copy — otherwise an update made via one mounted instance
+// (e.g. the Settings page) wouldn't be visible to another (e.g. the header
+// greeting) until a full reload.
+let sharedSettings: Settings = DEFAULTS;
+let sharedLoaded = false;
+let inFlight: Promise<void> | null = null;
+const listeners = new Set<() => void>();
+
+function notify() {
+  for (const l of listeners) l();
+}
+
+function ensureLoaded() {
+  if (sharedLoaded || inFlight) return inFlight;
+  inFlight = fetch("/api/settings")
+    .then((r) => r.json())
+    .then((s: Settings) => {
+      sharedSettings = s;
+    })
+    .catch(() => {})
+    .finally(() => {
+      sharedLoaded = true;
+      inFlight = null;
+      notify();
+    });
+  return inFlight;
+}
+
 export function useSettings() {
-  const [settings, setSettings] = useState<Settings>(DEFAULTS);
-  const [loaded, setLoaded] = useState(false);
+  const [, setTick] = useState(0);
 
   useEffect(() => {
-    fetch("/api/settings")
-      .then((r) => r.json())
-      .then((s) => setSettings(s))
-      .catch(() => {})
-      .finally(() => setLoaded(true));
+    const listener = () => setTick((t) => t + 1);
+    listeners.add(listener);
+    ensureLoaded();
+    return () => {
+      listeners.delete(listener);
+    };
   }, []);
 
   const update = useCallback(async (patch: Partial<Settings>) => {
-    setSettings((s) => ({ ...s, ...patch }));
+    sharedSettings = { ...sharedSettings, ...patch };
+    notify();
     try {
       const res = await fetch("/api/settings", {
         method: "PUT",
@@ -55,13 +89,13 @@ export function useSettings() {
         body: JSON.stringify(patch),
       });
       if (res.ok) {
-        const updated = await res.json();
-        setSettings(updated);
+        sharedSettings = await res.json();
+        notify();
       }
     } catch {
       // keep optimistic local value; next load will reconcile
     }
   }, []);
 
-  return { settings, loaded, update };
+  return { settings: sharedSettings, loaded: sharedLoaded, update };
 }

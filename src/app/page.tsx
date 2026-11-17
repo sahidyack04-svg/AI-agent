@@ -11,6 +11,7 @@ import SettingsPanel from "@/components/SettingsPanel";
 import ScheduleWeatherPanel from "@/components/ScheduleWeatherPanel";
 import StudyProgressPanel from "@/components/StudyProgressPanel";
 import ActivitiesPanel from "@/components/ActivitiesPanel";
+import DiscoverPanel from "@/components/DiscoverPanel";
 import OnboardingGate from "@/components/OnboardingGate";
 import { useSettings } from "@/hooks/useSettings";
 import { useSpeechSynthesis } from "@/hooks/useSpeechSynthesis";
@@ -118,6 +119,7 @@ export default function Home() {
                 </div>
               )}
 
+              {section === "discover" && <DiscoverPanel />}
               {section === "schedule" && <ScheduleWeatherPanel view="schedule" />}
               {section === "weather" && <ScheduleWeatherPanel view="weather" />}
               {section === "study" && <StudyProgressPanel />}

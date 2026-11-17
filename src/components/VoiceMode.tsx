@@ -5,6 +5,7 @@ import AiraOrb, { type OrbState } from "./AiraOrb";
 import { useChat } from "@/hooks/useChat";
 import { useSpeechRecognition } from "@/hooks/useSpeechRecognition";
 import type { useSpeechSynthesis } from "@/hooks/useSpeechSynthesis";
+import { parseReminderMarker } from "@/lib/reminderMarker";
 
 export default function VoiceMode({
   conversationId,
@@ -19,7 +20,7 @@ export default function VoiceMode({
   const { messages, loading, streaming, busy, error, sendMessage, stopGenerating } = useChat(
     conversationId,
     (finalText) => {
-      tts.speak(finalText);
+      tts.speak(parseReminderMarker(finalText).cleanText);
     },
   );
   const stt = useSpeechRecognition((text) => {
@@ -30,9 +31,16 @@ export default function VoiceMode({
     setSttSupported(stt.supported);
   }, [stt.supported]);
 
-  const lastAssistant = useMemo(
+  const lastAssistantRaw = useMemo(
     () => [...messages].reverse().find((m) => m.role === "assistant"),
     [messages],
+  );
+  const lastAssistant = useMemo(
+    () =>
+      lastAssistantRaw
+        ? { ...lastAssistantRaw, content: parseReminderMarker(lastAssistantRaw.content).cleanText }
+        : undefined,
+    [lastAssistantRaw],
   );
   const lastUser = useMemo(
     () => [...messages].reverse().find((m) => m.role === "user"),

@@ -100,10 +100,20 @@ model TimetableEntry {
 }
 
 model Reminder {
-  id      Int      @id @default(autoincrement())
-  text    String
-  dueAt   DateTime
-  done    Boolean  @default(false)
+  id            Int       @id @default(autoincrement())
+  text          String
+  dueAt         DateTime
+  done          Boolean   @default(false) // legacy flag, kept for the existing app-only reminder UI
+
+  channel       String    @default("app") // "app" | "whatsapp"
+  repeat        String    @default("once") // "once" | "daily" | "weekly"
+  status        String    @default("scheduled") // "pending_confirmation" | "scheduled" | "sent" | "failed" | "cancelled"
+  retryCount    Int       @default(0)
+  lastAttemptAt DateTime?
+  lastError     String?
+  whatsappMsgId String?
+  isDiscoveryDigest Boolean @default(false)
+  createdAt     DateTime  @default(now())
 }
 
 model StudyGoal {
@@ -129,5 +139,30 @@ model Settings {
   latitude         Float?
   longitude        Float?
   locationLabel    String?
+  whatsappDiscoverySummary Boolean @default(false)
+  discoverySummaryTime     String  @default("08:00") // "HH:mm"
   updatedAt        DateTime @updatedAt
+}
+
+model Interest {
+  id        Int      @id @default(autoincrement())
+  label     String   @unique
+  isCustom  Boolean  @default(false)
+  createdAt DateTime @default(now())
+}
+
+model DiscoveryItem {
+  id            Int      @id @default(autoincrement())
+  interestLabel String
+  title         String
+  source        String
+  url           String   @unique
+  description   String?
+  imageUrl      String?
+  category      String?
+  publishedAt   DateTime?
+  fetchedAt     DateTime @default(now())
+  saved         Boolean  @default(false)
+  dismissed     Boolean  @default(false)
+  notInterested Boolean  @default(false)
 }

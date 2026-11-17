@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { useChat } from "@/hooks/useChat";
 import { useFileUpload } from "@/hooks/useFileUpload";
 import type { useSpeechSynthesis } from "@/hooks/useSpeechSynthesis";
+import { parseReminderMarker } from "@/lib/reminderMarker";
 
 function formatTime(ts: number) {
   return new Date(ts).toLocaleTimeString(undefined, { hour: "2-digit", minute: "2-digit" });
@@ -32,8 +33,18 @@ export default function ChatMode({
   const [speakingIndex, setSpeakingIndex] = useState<number | null>(null);
   const [dragOver, setDragOver] = useState(false);
   const [copiedIndex, setCopiedIndex] = useState<number | null>(null);
+  const [resolvedReminders, setResolvedReminders] = useState<Record<number, "confirmed" | "cancelled">>({});
   const scrollRef = useRef<HTMLDivElement>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
+
+  async function resolveReminder(id: number, action: "confirm" | "cancel") {
+    await fetch("/api/reminders", {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ id, action }),
+    });
+    setResolvedReminders((r) => ({ ...r, [id]: action === "confirm" ? "confirmed" : "cancelled" }));
+  }
 
   useEffect(() => {
     scrollRef.current?.scrollTo({ top: scrollRef.current.scrollHeight, behavior: "smooth" });
@@ -85,7 +96,10 @@ export default function ChatMode({
             Ask AIRA anything, or attach a file — e.g. &quot;What should I study today?&quot;
           </p>
         )}
-        {messages.map((m, i) => (
+        {messages.map((m, i) => {
+          const { cleanText, reminderId } = parseReminderMarker(m.content);
+          const resolution = reminderId ? resolvedReminders[reminderId] : undefined;
+          return (
           <div
             key={i}
             className={`flex max-w-[85%] flex-col gap-1 ${m.role === "user" ? "ml-auto items-end" : "items-start"}`}
@@ -107,13 +121,34 @@ export default function ChatMode({
                     : "bg-background border border-card-border"
                 }`}
               >
-                {m.content || (loading && i === messages.length - 1 ? "…" : "")}
+                {cleanText || (loading && i === messages.length - 1 ? "…" : "")}
+                {reminderId && !resolution && (
+                  <div className="mt-2 flex gap-2">
+                    <button
+                      onClick={() => resolveReminder(reminderId, "confirm")}
+                      className="rounded-full bg-gradient-to-br from-accent-blue to-accent-violet px-3 py-1 text-xs font-medium text-white"
+                    >
+                      Confirm
+                    </button>
+                    <button
+                      onClick={() => resolveReminder(reminderId, "cancel")}
+                      className="rounded-full border border-card-border px-3 py-1 text-xs"
+                    >
+                      Cancel
+                    </button>
+                  </div>
+                )}
+                {reminderId && resolution && (
+                  <p className="mt-2 text-xs text-muted">
+                    {resolution === "confirmed" ? "Reminder scheduled ✓" : "Reminder cancelled"}
+                  </p>
+                )}
               </div>
-              {m.role === "assistant" && m.content && (
+              {m.role === "assistant" && cleanText && (
                 <div className="flex shrink-0 gap-1">
                   {tts.supported && (
                     <button
-                      onClick={() => (speakingIndex === i ? tts.stop() : replay(i, m.content))}
+                      onClick={() => (speakingIndex === i ? tts.stop() : replay(i, cleanText))}
                       title={speakingIndex === i ? "Stop" : "Play"}
                       className="rounded-full border border-card-border p-1.5 text-muted hover:text-foreground"
                     >
@@ -121,7 +156,7 @@ export default function ChatMode({
                     </button>
                   )}
                   <button
-                    onClick={() => copyText(i, m.content)}
+                    onClick={() => copyText(i, cleanText)}
                     title="Copy"
                     className="rounded-full border border-card-border p-1.5 text-muted hover:text-foreground"
                   >
@@ -141,7 +176,8 @@ export default function ChatMode({
             </div>
             <span className="px-1 text-[10px] text-muted">{formatTime(m.createdAt)}</span>
           </div>
-        ))}
+          );
+        })}
         {streaming && (
           <button
             onClick={stopGenerating}

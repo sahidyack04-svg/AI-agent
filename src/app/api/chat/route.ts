@@ -1,5 +1,26 @@
 import { prisma } from "@/lib/db";
-import { streamOllamaChat, isOllamaAvailable, type ChatMessage } from "@/lib/ollama";
+import { streamOllamaChat, isOllamaAvailable, extractReminderIntent, type ChatMessage } from "@/lib/ollama";
+
+// Cheap pre-filter so we don't pay for a tool-calling round trip on every message.
+const REMINDER_KEYWORDS = /\bremind(er|ers|ed|ing)?\b/i;
+
+function formatConfirmation(text: string, whenIso: string, repeat: string, channel: string): string {
+  const when = new Date(whenIso);
+  const dateStr = when.toLocaleString(undefined, { weekday: "long", hour: "2-digit", minute: "2-digit" });
+  const via = channel === "whatsapp" ? " via WhatsApp" : "";
+  const repeatStr = repeat !== "once" ? `, repeating ${repeat}` : "";
+  return `I'll remind you${via} to "${text}" on ${dateStr}${repeatStr}. Confirm?`;
+}
+
+function emitSingleChunkStream(text: string): ReadableStream<Uint8Array> {
+  const encoder = new TextEncoder();
+  return new ReadableStream<Uint8Array>({
+    start(controller) {
+      controller.enqueue(encoder.encode(text));
+      controller.close();
+    },
+  });
+}
 
 type IncomingAttachment = {
   fileName: string;
@@ -233,6 +254,30 @@ export async function POST(req: Request) {
     lastUserMessageId = userMessage.id;
     lastUserRawMessage = message;
     attachments = userMessage.attachments;
+
+    if (attachments.length === 0 && REMINDER_KEYWORDS.test(message)) {
+      const intent = await extractReminderIntent(message, new Date().toISOString()).catch(() => null);
+      if (intent) {
+        const reminder = await prisma.reminder.create({
+          data: {
+            text: intent.text,
+            dueAt: new Date(intent.whenIso),
+            channel: intent.channel,
+            repeat: intent.repeat,
+            status: "pending_confirmation",
+          },
+        });
+        const confirmationText = formatConfirmation(intent.text, intent.whenIso, intent.repeat, intent.channel);
+        const fullText = `${confirmationText}\n\n[[REMINDER_CONFIRM:${reminder.id}]]`;
+        await prisma.conversationMessage.create({
+          data: { conversationId, role: "assistant", content: fullText },
+        });
+        await prisma.conversation.update({ where: { id: conversationId }, data: { updatedAt: new Date() } });
+        return new Response(emitSingleChunkStream(fullText), {
+          headers: { "Content-Type": "text/plain; charset=utf-8" },
+        });
+      }
+    }
   }
 
   const { messages, useVision } = await buildMessages(conversationId, lastUserMessageId, lastUserRawMessage, attachments);

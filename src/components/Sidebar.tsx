@@ -2,10 +2,11 @@
 
 import type { ReactNode } from "react";
 
-export type Section = "assistant" | "schedule" | "weather" | "study" | "activities" | "settings";
+export type Section = "assistant" | "discover" | "schedule" | "weather" | "study" | "activities" | "settings";
 
 const NAV: { id: Section; label: string; icon: ReactNode; ready: boolean }[] = [
   { id: "assistant", label: "AIRA Assistant", icon: <SparkIcon />, ready: true },
+  { id: "discover", label: "Discover for Me", icon: <CompassIcon />, ready: true },
   { id: "schedule", label: "Today's Schedule", icon: <CalendarIcon />, ready: true },
   { id: "weather", label: "Weather", icon: <CloudIcon />, ready: true },
   { id: "study", label: "Study Progress", icon: <BookIcon />, ready: true },
@@ -83,6 +84,14 @@ function ActivityIcon() {
   return (
     <svg {...iconProps()}>
       <path d="M3 12h4l2 8 4-16 2 8h6" strokeLinecap="round" strokeLinejoin="round" />
+    </svg>
+  );
+}
+function CompassIcon() {
+  return (
+    <svg {...iconProps()}>
+      <circle cx="12" cy="12" r="10" />
+      <polygon points="16.24 7.76 14.12 14.12 7.76 16.24 9.88 9.88 16.24 7.76" />
     </svg>
   );
 }
