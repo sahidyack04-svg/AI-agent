@@ -4,7 +4,9 @@ import { useEffect, useRef, useState } from "react";
 import { useChat } from "@/hooks/useChat";
 import { useFileUpload } from "@/hooks/useFileUpload";
 import type { useSpeechSynthesis } from "@/hooks/useSpeechSynthesis";
-import { parseReminderMarker } from "@/lib/reminderMarker";
+import { parseReminderMarker, parseTaskDeleteMarker } from "@/lib/reminderMarker";
+import { PaperclipIcon, XIcon, CheckIcon } from "@/components/icons";
+import MessageContent from "@/components/MessageContent";
 
 function formatTime(ts: number) {
   return new Date(ts).toLocaleTimeString(undefined, { hour: "2-digit", minute: "2-digit" });
@@ -34,8 +36,10 @@ export default function ChatMode({
   const [dragOver, setDragOver] = useState(false);
   const [copiedIndex, setCopiedIndex] = useState<number | null>(null);
   const [resolvedReminders, setResolvedReminders] = useState<Record<number, "confirmed" | "cancelled">>({});
+  const [resolvedTaskDeletes, setResolvedTaskDeletes] = useState<Record<number, "deleted" | "cancelled">>({});
   const scrollRef = useRef<HTMLDivElement>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const textareaRef = useRef<HTMLTextAreaElement>(null);
 
   async function resolveReminder(id: number, action: "confirm" | "cancel") {
     await fetch("/api/reminders", {
@@ -44,6 +48,13 @@ export default function ChatMode({
       body: JSON.stringify({ id, action }),
     });
     setResolvedReminders((r) => ({ ...r, [id]: action === "confirm" ? "confirmed" : "cancelled" }));
+  }
+
+  async function resolveTaskDelete(id: number, action: "confirm" | "cancel") {
+    if (action === "confirm") {
+      await fetch(`/api/daily-tasks?id=${id}`, { method: "DELETE" });
+    }
+    setResolvedTaskDeletes((r) => ({ ...r, [id]: action === "confirm" ? "deleted" : "cancelled" }));
   }
 
   useEffect(() => {
@@ -68,17 +79,32 @@ export default function ChatMode({
 
   function handleSend(e: React.FormEvent) {
     e.preventDefault();
+    if (busy) return; // Enter can reach here even while the Send button is disabled — never swallow the typed text
     const text = input;
+    if (!text.trim() && upload.readyAttachments.length === 0) return;
     setInput("");
+    if (textareaRef.current) textareaRef.current.style.height = "auto";
     sendMessage(text, upload.readyAttachments);
     upload.clear();
+  }
+
+  function handleComposerKeyDown(e: React.KeyboardEvent<HTMLTextAreaElement>) {
+    if (e.key === "Enter" && !e.shiftKey) {
+      e.preventDefault();
+      handleSend(e);
+    }
+  }
+
+  function autoGrow(el: HTMLTextAreaElement) {
+    el.style.height = "auto";
+    el.style.height = `${Math.min(el.scrollHeight, 160)}px`;
   }
 
   const lastAssistantIndex = [...messages].map((m, i) => (m.role === "assistant" ? i : -1)).filter((i) => i >= 0).pop();
 
   return (
     <div
-      className={`flex h-full flex-col rounded-2xl border bg-card transition-colors ${dragOver ? "border-accent-blue" : "border-card-border"}`}
+      className={`flex h-full flex-col rounded-2xl border bg-card transition-colors ${dragOver ? "border-accent-sage" : "border-card-border"}`}
       onDragOver={(e) => {
         e.preventDefault();
         setDragOver(true);
@@ -90,15 +116,18 @@ export default function ChatMode({
         if (e.dataTransfer.files.length) upload.addFiles(e.dataTransfer.files);
       }}
     >
-      <div ref={scrollRef} className="flex-1 overflow-y-auto p-4 space-y-3 min-h-0">
+      <div ref={scrollRef} className="flex-1 overflow-y-auto p-4 min-h-0">
+       <div className="mx-auto flex w-full max-w-2xl flex-col gap-3">
         {messages.length === 0 && (
           <p className="text-sm text-muted">
             Ask AIRA anything, or attach a file — e.g. &quot;What should I study today?&quot;
           </p>
         )}
         {messages.map((m, i) => {
-          const { cleanText, reminderId } = parseReminderMarker(m.content);
+          const { cleanText: afterReminder, reminderId } = parseReminderMarker(m.content);
+          const { cleanText, taskId: deleteTaskId } = parseTaskDeleteMarker(afterReminder);
           const resolution = reminderId ? resolvedReminders[reminderId] : undefined;
+          const deleteResolution = deleteTaskId ? resolvedTaskDeletes[deleteTaskId] : undefined;
           return (
           <div
             key={i}
@@ -107,26 +136,26 @@ export default function ChatMode({
             {m.attachments && m.attachments.length > 0 && (
               <div className="flex flex-wrap gap-1">
                 {m.attachments.map((a) => (
-                  <span key={a.id} className="rounded-full border border-card-border bg-background px-2 py-0.5 text-[10px] text-muted">
-                    📎 {a.fileName}
+                  <span key={a.id} className="flex items-center gap-1 rounded-full border border-card-border bg-background px-2 py-0.5 text-[10px] text-muted">
+                    <PaperclipIcon /> {a.fileName}
                   </span>
                 ))}
               </div>
             )}
             <div className={`flex items-end gap-2 ${m.role === "user" ? "flex-row-reverse" : ""}`}>
               <div
-                className={`rounded-xl px-3 py-2 text-sm whitespace-pre-wrap ${
+                className={`rounded-xl px-3 py-2 text-sm ${
                   m.role === "user"
-                    ? "bg-gradient-to-br from-accent-blue to-accent-violet text-white"
-                    : "bg-background border border-card-border"
+                    ? "bg-pale-lavender text-foreground border border-card-border"
+                    : "bg-card-secondary border border-card-border"
                 }`}
               >
-                {cleanText || (loading && i === messages.length - 1 ? "…" : "")}
+                {cleanText ? <MessageContent text={cleanText} /> : loading && i === messages.length - 1 ? "…" : ""}
                 {reminderId && !resolution && (
                   <div className="mt-2 flex gap-2">
                     <button
                       onClick={() => resolveReminder(reminderId, "confirm")}
-                      className="rounded-full bg-gradient-to-br from-accent-blue to-accent-violet px-3 py-1 text-xs font-medium text-white"
+                      className="rounded-full bg-gradient-to-br from-accent-sage to-accent-lavender px-3 py-1 text-xs font-medium text-white"
                     >
                       Confirm
                     </button>
@@ -141,6 +170,27 @@ export default function ChatMode({
                 {reminderId && resolution && (
                   <p className="mt-2 text-xs text-muted">
                     {resolution === "confirmed" ? "Reminder scheduled ✓" : "Reminder cancelled"}
+                  </p>
+                )}
+                {deleteTaskId && !deleteResolution && (
+                  <div className="mt-2 flex gap-2">
+                    <button
+                      onClick={() => resolveTaskDelete(deleteTaskId, "confirm")}
+                      className="rounded-full bg-red-500 px-3 py-1 text-xs font-medium text-white"
+                    >
+                      Delete
+                    </button>
+                    <button
+                      onClick={() => resolveTaskDelete(deleteTaskId, "cancel")}
+                      className="rounded-full border border-card-border px-3 py-1 text-xs"
+                    >
+                      Keep it
+                    </button>
+                  </div>
+                )}
+                {deleteTaskId && deleteResolution && (
+                  <p className="mt-2 text-xs text-muted">
+                    {deleteResolution === "deleted" ? "Task deleted ✓" : "Kept — nothing changed"}
                   </p>
                 )}
               </div>
@@ -160,7 +210,7 @@ export default function ChatMode({
                     title="Copy"
                     className="rounded-full border border-card-border p-1.5 text-muted hover:text-foreground"
                   >
-                    {copiedIndex === i ? "✓" : <CopyIcon />}
+                    {copiedIndex === i ? <CheckIcon /> : <CopyIcon />}
                   </button>
                   {i === lastAssistantIndex && !busy && (
                     <button
@@ -186,16 +236,17 @@ export default function ChatMode({
             Stop generating
           </button>
         )}
+       </div>
       </div>
 
       {error && (
-        <div className="mx-4 mb-2 rounded-lg bg-red-500/10 border border-red-500/30 px-3 py-2 text-xs text-red-500">
+        <div className="mx-auto mb-2 w-full max-w-2xl rounded-lg bg-red-500/10 border border-red-500/30 px-3 py-2 text-xs text-red-500">
           {error}
         </div>
       )}
 
       {upload.files.length > 0 && (
-        <div className="flex flex-wrap gap-2 px-4 pb-2">
+        <div className="mx-auto flex w-full max-w-2xl flex-wrap gap-2 px-4 pb-2">
           {upload.files.map((f) => (
             <div key={f.localId} className="flex items-center gap-2 rounded-lg border border-card-border bg-background px-2 py-1 text-xs">
               <span className="max-w-[10rem] truncate">{f.fileName}</span>
@@ -204,13 +255,15 @@ export default function ChatMode({
               {f.status === "error" && <span className="text-red-500">{f.error}</span>}
               {f.status === "done" && f.result?.error && <span className="text-yellow-600">{f.result.error}</span>}
               {f.status === "done" && !f.result?.error && <span className="text-green-600">Ready</span>}
-              <button onClick={() => upload.removeFile(f.localId)} className="text-muted hover:text-red-500">×</button>
+              <button onClick={() => upload.removeFile(f.localId)} className="text-muted hover:text-red-500">
+                <XIcon />
+              </button>
             </div>
           ))}
         </div>
       )}
 
-      <form onSubmit={handleSend} className="flex gap-2 border-t border-card-border p-3">
+      <form onSubmit={handleSend} className="mx-auto flex w-full max-w-2xl items-end gap-2 border-t border-card-border p-3">
         <input
           ref={fileInputRef}
           type="file"
@@ -228,19 +281,25 @@ export default function ChatMode({
           title="Attach file"
           className="shrink-0 rounded-lg border border-card-border px-3 py-2 text-muted hover:text-foreground"
         >
-          📎
+          <PaperclipIcon />
         </button>
-        <input
+        <textarea
+          ref={textareaRef}
           value={input}
-          onChange={(e) => setInput(e.target.value)}
-          placeholder="Type a message…"
+          onChange={(e) => {
+            setInput(e.target.value);
+            autoGrow(e.target);
+          }}
+          onKeyDown={handleComposerKeyDown}
+          placeholder="Type a message… (Shift+Enter for a new line)"
           disabled={busy}
-          className="flex-1 rounded-lg border border-card-border bg-background px-3 py-2 text-sm outline-none focus:ring-2 focus:ring-accent-blue disabled:opacity-60"
+          rows={1}
+          className="max-h-40 flex-1 resize-none rounded-lg border border-card-border bg-background px-3 py-2 text-sm leading-relaxed outline-none focus:ring-2 focus:ring-accent-sage disabled:opacity-60"
         />
         <button
           type="submit"
           disabled={busy || (!input.trim() && upload.readyAttachments.length === 0) || upload.busy}
-          className="rounded-lg bg-gradient-to-br from-accent-blue to-accent-violet px-4 py-2 text-sm font-medium text-white disabled:opacity-50"
+          className="rounded-lg bg-gradient-to-br from-accent-sage to-accent-lavender px-4 py-2 text-sm font-medium text-white disabled:opacity-50"
         >
           Send
         </button>

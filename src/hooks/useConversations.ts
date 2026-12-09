@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 
 export type ConversationSummary = { id: number; title: string; updatedAt: string; createdAt: string };
 
@@ -9,6 +9,8 @@ export function useConversations(activeId: number | null, setActiveId: (id: numb
   const [query, setQuery] = useState("");
   const [nextCursor, setNextCursor] = useState<number | null>(null);
   const [loading, setLoading] = useState(false);
+  const [deletingId, setDeletingId] = useState<number | null>(null);
+  const [deleteError, setDeleteError] = useState<string | null>(null);
 
   const load = useCallback((q: string, reset: boolean) => {
     setLoading(true);
@@ -44,12 +46,22 @@ export function useConversations(activeId: number | null, setActiveId: (id: numb
       .finally(() => setLoading(false));
   }
 
+  const creatingRef = useRef(false);
+
   async function createNew() {
-    const res = await fetch("/api/conversations", { method: "POST" });
-    const conv = await res.json();
-    setActiveId(conv.id);
-    load(query, true);
-    return conv.id as number;
+    // Synchronous guard — prevents a fast double-click on "+ New Chat" from
+    // firing two POSTs before React re-renders a disabled/loading state.
+    if (creatingRef.current) return;
+    creatingRef.current = true;
+    try {
+      const res = await fetch("/api/conversations", { method: "POST" });
+      const conv = await res.json();
+      setActiveId(conv.id);
+      load(query, true);
+      return conv.id as number;
+    } finally {
+      creatingRef.current = false;
+    }
   }
 
   async function rename(id: number, title: string) {
@@ -61,19 +73,55 @@ export function useConversations(activeId: number | null, setActiveId: (id: numb
     load(query, true);
   }
 
-  async function remove(id: number) {
-    await fetch(`/api/conversations/${id}`, { method: "DELETE" });
-    if (activeId === id) {
-      const remaining = conversations.filter((c) => c.id !== id);
-      if (remaining.length > 0) setActiveId(remaining[0].id);
-      else createNew();
+  async function remove(id: number): Promise<boolean> {
+    setDeletingId(id);
+    setDeleteError(null);
+    try {
+      const res = await fetch(`/api/conversations/${id}`, { method: "DELETE" });
+      if (!res.ok) {
+        const body = await res.json().catch(() => ({ error: "Delete failed" }));
+        setDeleteError(body.error ?? "Couldn't delete this conversation. Try again.");
+        return false;
+      }
+
+      // Remove immediately from the local list rather than waiting on the
+      // follow-up load() — the UI should reflect a confirmed server deletion
+      // right away, not lag behind a second round trip.
+      setConversations((prev) => prev.filter((c) => c.id !== id));
+
+      if (activeId === id) {
+        const remaining = conversations.filter((c) => c.id !== id);
+        if (remaining.length > 0) setActiveId(remaining[0].id);
+        else await createNew();
+      }
+
+      load(query, true);
+      return true;
+    } catch {
+      setDeleteError("Couldn't reach the server to delete this conversation. Try again.");
+      return false;
+    } finally {
+      setDeletingId(null);
     }
-    load(query, true);
   }
 
   function refresh() {
     load(query, true);
   }
 
-  return { conversations, query, setQuery, nextCursor, loading, loadMore, createNew, rename, remove, refresh };
+  return {
+    conversations,
+    query,
+    setQuery,
+    nextCursor,
+    loading,
+    loadMore,
+    createNew,
+    rename,
+    remove,
+    refresh,
+    deletingId,
+    deleteError,
+    clearDeleteError: () => setDeleteError(null),
+  };
 }

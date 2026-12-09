@@ -1,6 +1,14 @@
 import { parseFile, MAX_FILE_BYTES } from "@/lib/fileParsing";
+import { requireUserId, unauthorizedResponse, UnauthorizedError } from "@/lib/session";
 
 export async function POST(req: Request) {
+  try {
+    await requireUserId();
+  } catch (err) {
+    if (err instanceof UnauthorizedError) return unauthorizedResponse();
+    throw err;
+  }
+
   const form = await req.formData();
   const file = form.get("file");
 
@@ -28,5 +36,6 @@ export async function POST(req: Request) {
     isImage: result.isImage,
     dataBase64: result.isImage ? buffer.toString("base64") : null,
     error: result.error,
+    notes: result.notes,
   });
 }

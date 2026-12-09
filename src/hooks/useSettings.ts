@@ -5,6 +5,8 @@ import { useCallback, useEffect, useState } from "react";
 export type Settings = {
   id: number;
   userName: string | null;
+  helpWith: string | null;
+  userContext: string | null;
   voiceEnabled: boolean;
   autoGreeting: boolean;
   preferredVoice: string | null;
@@ -18,11 +20,44 @@ export type Settings = {
   locationLabel: string | null;
   whatsappDiscoverySummary: boolean;
   discoverySummaryTime: string;
+  enabledReminderCategories: string;
+  celebrationsEnabled: boolean;
+  planningSkippedDate: string | null;
+  eveningCheckInEnabled: boolean;
+  eveningCheckInTime: string;
+  eveningCheckInDoneDate: string | null;
+  eveningCheckInSkippedDate: string | null;
+  grade: string | null;
+  curriculum: string | null;
+  examSystem: string | null;
+  academicYear: string | null;
+  targetExam: string | null;
+  academicOnboardingStep: string | null;
+  academicOnboarded: boolean;
+  schoolName: string | null;
+  schoolLocation: string | null;
+  schoolWebsite: string | null;
+  schoolCalendarNotes: string | null;
+  schoolWorkingDays: string | null;
+  schoolExamScheduleNotes: string | null;
+  mediumOfInstruction: string | null;
+  classSection: string | null;
+  preferredLanguage: string | null;
+  explanationStyle: "simple" | "detailed" | "balanced" | null;
+  responseLength: "short" | "medium" | "long" | null;
+  learningPreference: string | null;
+  currentPriorities: string | null;
+  isGuest: boolean;
+  timezone: string | null;
+  leaderboardOptIn: boolean;
+  realtimeVoiceEnabled: boolean;
 };
 
 const DEFAULTS: Settings = {
   id: 1,
   userName: null,
+  helpWith: null,
+  userContext: null,
   voiceEnabled: true,
   autoGreeting: true,
   preferredVoice: null,
@@ -36,6 +71,37 @@ const DEFAULTS: Settings = {
   locationLabel: null,
   whatsappDiscoverySummary: false,
   discoverySummaryTime: "08:00",
+  enabledReminderCategories: "",
+  celebrationsEnabled: true,
+  planningSkippedDate: null,
+  eveningCheckInEnabled: true,
+  eveningCheckInTime: "19:00",
+  eveningCheckInDoneDate: null,
+  eveningCheckInSkippedDate: null,
+  grade: null,
+  curriculum: null,
+  examSystem: null,
+  academicYear: null,
+  targetExam: null,
+  academicOnboardingStep: null,
+  academicOnboarded: false,
+  schoolName: null,
+  schoolLocation: null,
+  schoolWebsite: null,
+  schoolCalendarNotes: null,
+  schoolWorkingDays: null,
+  schoolExamScheduleNotes: null,
+  mediumOfInstruction: null,
+  classSection: null,
+  preferredLanguage: null,
+  explanationStyle: null,
+  responseLength: null,
+  learningPreference: null,
+  currentPriorities: null,
+  isGuest: false,
+  timezone: null,
+  leaderboardOptIn: false,
+  realtimeVoiceEnabled: false,
 };
 
 // Every useSettings() call shares this module-scoped store instead of fetching
@@ -65,6 +131,19 @@ function ensureLoaded() {
       notify();
     });
   return inFlight;
+}
+
+// Must be called on sign-out: without this, a client-side navigation (not a
+// full page reload) straight into a different account on the same browser
+// tab would keep serving the PREVIOUS user's cached settings — including
+// personalisation preferences and academic profile fields — until some
+// unrelated update happened to overwrite them. Signing out always resets
+// this before the next sign-in can mount anything that reads it.
+export function resetSettingsCache() {
+  sharedSettings = DEFAULTS;
+  sharedLoaded = false;
+  inFlight = null;
+  notify();
 }
 
 export function useSettings() {

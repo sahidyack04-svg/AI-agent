@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
-import { Geist, Geist_Mono } from "next/font/google";
-import GalaxyBackground from "@/components/GalaxyBackground";
+import { Geist, Geist_Mono, Fraunces } from "next/font/google";
 import "./globals.css";
+import BotanicalFrame from "@/components/BotanicalFrame";
 
 const geistSans = Geist({
   variable: "--font-geist-sans",
@@ -11,6 +11,15 @@ const geistSans = Geist({
 const geistMono = Geist_Mono({
   variable: "--font-geist-mono",
   subsets: ["latin"],
+});
+
+// Editorial serif used sparingly for the AIRA wordmark and section headings —
+// everything else stays on Geist Sans for readability.
+const fraunces = Fraunces({
+  variable: "--font-fraunces",
+  subsets: ["latin"],
+  weight: ["500", "600"],
+  style: ["normal", "italic"],
 });
 
 export const metadata: Metadata = {
@@ -33,14 +42,15 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
     <html
       lang="en"
-      className={`${geistSans.variable} ${geistMono.variable} h-full antialiased`}
+      className={`${geistSans.variable} ${geistMono.variable} ${fraunces.variable} h-full antialiased`}
+      suppressHydrationWarning
     >
       <head>
         <script dangerouslySetInnerHTML={{ __html: THEME_SCRIPT }} />
       </head>
-      <body className="min-h-full flex flex-col">
-        <GalaxyBackground />
-        {children}
+      <body className="min-h-full flex flex-col" suppressHydrationWarning>
+        <BotanicalFrame />
+        <div className="relative z-10 flex min-h-full flex-1 flex-col">{children}</div>
       </body>
     </html>
   );

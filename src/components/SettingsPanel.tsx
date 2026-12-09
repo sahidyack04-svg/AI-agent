@@ -1,19 +1,185 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { useSettings } from "@/hooks/useSettings";
+import { useSettings, resetSettingsCache, type Settings } from "@/hooks/useSettings";
 import { useSpeechSynthesis } from "@/hooks/useSpeechSynthesis";
 import { setTheme, type ThemeChoice } from "@/lib/theme";
 import { isSpeechRecognitionSupported, isSpeechSynthesisSupported } from "@/lib/speech";
 import { INTEREST_CATALOG } from "@/lib/discoverySources";
+import { signOut, useSession } from "@/lib/authClient";
 
-type MemoryEntry = { id: number; label: string; content: string; pinned: boolean };
+const MIN_PASSWORD_LENGTH = 8;
+
+function ChangePasswordForm() {
+  const [currentPassword, setCurrentPassword] = useState("");
+  const [newPassword, setNewPassword] = useState("");
+  const [confirmPassword, setConfirmPassword] = useState("");
+  const [submitting, setSubmitting] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [success, setSuccess] = useState(false);
+
+  async function handleSubmit(e: React.FormEvent) {
+    e.preventDefault();
+    if (submitting) return;
+    setError(null);
+    setSuccess(false);
+
+    if (newPassword.length < MIN_PASSWORD_LENGTH) {
+      setError(`New password must be at least ${MIN_PASSWORD_LENGTH} characters.`);
+      return;
+    }
+    if (newPassword !== confirmPassword) {
+      setError("New password and confirmation don't match.");
+      return;
+    }
+
+    setSubmitting(true);
+    try {
+      // Better Auth's own built-in /change-password endpoint: verifies
+      // currentPassword server-side against the stored hash, hashes
+      // newPassword the same way every other password is hashed, and (with
+      // revokeOtherSessions) invalidates every other session for this
+      // account while keeping this one authenticated.
+      const res = await fetch("/api/auth/change-password", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ currentPassword, newPassword, revokeOtherSessions: true }),
+      });
+      const data = await res.json().catch(() => null);
+      if (!res.ok) {
+        throw new Error(data?.message || data?.error || "Couldn't change your password. Check your current password.");
+      }
+      setCurrentPassword("");
+      setNewPassword("");
+      setConfirmPassword("");
+      setSuccess(true);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Couldn't change your password.");
+    } finally {
+      setSubmitting(false);
+    }
+  }
+
+  return (
+    <form onSubmit={handleSubmit} className="space-y-2">
+      <p className="text-sm">Change password</p>
+      <input
+        type="password"
+        autoComplete="current-password"
+        required
+        value={currentPassword}
+        onChange={(e) => setCurrentPassword(e.target.value)}
+        placeholder="Current password"
+        className="w-full rounded-lg border border-card-border bg-background px-2 py-1.5 text-sm"
+      />
+      <input
+        type="password"
+        autoComplete="new-password"
+        required
+        minLength={MIN_PASSWORD_LENGTH}
+        value={newPassword}
+        onChange={(e) => setNewPassword(e.target.value)}
+        placeholder={`New password (min. ${MIN_PASSWORD_LENGTH} characters)`}
+        className="w-full rounded-lg border border-card-border bg-background px-2 py-1.5 text-sm"
+      />
+      <input
+        type="password"
+        autoComplete="new-password"
+        required
+        value={confirmPassword}
+        onChange={(e) => setConfirmPassword(e.target.value)}
+        placeholder="Confirm new password"
+        className="w-full rounded-lg border border-card-border bg-background px-2 py-1.5 text-sm"
+      />
+      {error && <p className="text-xs text-red-500">{error}</p>}
+      {success && <p className="text-xs text-accent-sage">Password changed. Other devices have been signed out.</p>}
+      <button
+        type="submit"
+        disabled={submitting || !currentPassword || newPassword.length < MIN_PASSWORD_LENGTH}
+        className="rounded-lg border border-card-border px-3 py-1.5 text-xs hover:bg-background disabled:opacity-50"
+      >
+        {submitting ? "Changing…" : "Change password"}
+      </button>
+    </form>
+  );
+}
+
+function AccountSection() {
+  const { data: session } = useSession();
+  const { settings } = useSettings();
+  const [signingOut, setSigningOut] = useState(false);
+  const [showChangePassword, setShowChangePassword] = useState(false);
+
+  async function handleSignOut() {
+    if (signingOut) return;
+    setSigningOut(true);
+    // A guest profile has no email/password to come back with, so the next
+    // person on this browser gets the plain name screen (the normal "shared
+    // computer" case); a registered account still has real credentials to
+    // sign back in with, so it goes to the email/password page instead.
+    const nextPath = settings.isGuest ? "/welcome" : "/sign-in";
+    await signOut();
+    resetSettingsCache();
+    // A hard navigation (not router.push) so every client-side module-level
+    // cache — not just this one — starts clean for whichever account signs
+    // in next on this browser tab, instead of relying on each cache to know
+    // to reset itself.
+    window.location.href = nextPath;
+  }
+
+  return (
+    <div className="space-y-3 border-b border-card-border pb-4">
+      <p className="text-sm">Account</p>
+      {settings.isGuest ? (
+        <p className="text-xs text-muted">
+          This profile was created with just a name, so it identifies this browser, not your real-world identity — anyone using this
+          browser can reach it until you sign out. It&apos;s tied to this browser&apos;s session, with no email or password of its
+          own; signing out here can&apos;t be undone from a different device. To use AIRA on another device, visit{" "}
+          <span className="font-mono">/sign-up</span> there to create a full account with an email and password instead.
+        </p>
+      ) : (
+        <p className="text-xs text-muted">{session?.user?.email ?? "Loading…"}</p>
+      )}
+      <div className="flex gap-2">
+        {!settings.isGuest && (
+          <button
+            onClick={() => setShowChangePassword((v) => !v)}
+            className="rounded-lg border border-card-border px-3 py-1.5 text-xs hover:bg-background"
+          >
+            {showChangePassword ? "Hide" : "Change password"}
+          </button>
+        )}
+        <button
+          onClick={handleSignOut}
+          disabled={signingOut}
+          className="rounded-lg border border-card-border px-3 py-1.5 text-xs hover:bg-background disabled:opacity-50"
+        >
+          {signingOut ? "Signing out…" : "Sign out"}
+        </button>
+      </div>
+      {showChangePassword && !settings.isGuest && <ChangePasswordForm />}
+    </div>
+  );
+}
+
+type MemoryCategory = "preference" | "goal" | "project" | "instruction" | "context" | "plan" | "other";
+type MemoryEntry = {
+  id: number;
+  label: string;
+  content: string;
+  pinned: boolean;
+  category: MemoryCategory;
+  source: "user_explicit" | "ai_inferred";
+  createdAt: string;
+  updatedAt: string;
+};
+const MEMORY_CATEGORIES: MemoryCategory[] = ["preference", "goal", "project", "instruction", "context", "plan", "other"];
 
 function Toggle({ checked, onChange }: { checked: boolean; onChange: (v: boolean) => void }) {
   return (
     <button
       onClick={() => onChange(!checked)}
-      className={`relative h-6 w-11 rounded-full transition-colors ${checked ? "bg-gradient-to-r from-accent-blue to-accent-violet" : "bg-card-border"}`}
+      className={`relative h-6 w-11 rounded-full transition-colors ${checked ? "bg-gradient-to-r from-accent-sage to-accent-lavender" : "bg-card-border"}`}
     >
       <span
         className="absolute top-0.5 h-5 w-5 rounded-full bg-white shadow transition-transform"
@@ -99,14 +265,24 @@ function InterestsSection() {
 
 function MemorySection() {
   const [entries, setEntries] = useState<MemoryEntry[]>([]);
-  const [form, setForm] = useState({ label: "", content: "" });
+  const [form, setForm] = useState({ label: "", content: "", category: "other" as MemoryCategory });
+  const [query, setQuery] = useState("");
+  const [categoryFilter, setCategoryFilter] = useState<MemoryCategory | "all">("all");
+  const [editingId, setEditingId] = useState<number | null>(null);
+  const [editDraft, setEditDraft] = useState({ label: "", content: "", category: "other" as MemoryCategory, pinned: true });
+  const [confirmClearMemory, setConfirmClearMemory] = useState(false);
+  const [clearingMemory, setClearingMemory] = useState(false);
+
   const [clearing, setClearing] = useState(false);
   const [confirmClear, setConfirmClear] = useState(false);
 
   function load() {
-    fetch("/api/memory").then((r) => r.json()).then(setEntries);
+    const params = new URLSearchParams();
+    if (query.trim()) params.set("q", query.trim());
+    if (categoryFilter !== "all") params.set("category", categoryFilter);
+    fetch(`/api/memory?${params}`).then((r) => r.json()).then(setEntries);
   }
-  useEffect(load, []);
+  useEffect(load, [query, categoryFilter]);
 
   async function addEntry(e: React.FormEvent) {
     e.preventDefault();
@@ -114,14 +290,46 @@ function MemorySection() {
     await fetch("/api/memory", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ ...form, pinned: true }),
+      body: JSON.stringify({ ...form, pinned: true, source: "user_explicit" }),
     });
-    setForm({ label: "", content: "" });
+    setForm({ label: "", content: "", category: "other" });
+    load();
+  }
+
+  function startEdit(m: MemoryEntry) {
+    setEditingId(m.id);
+    setEditDraft({ label: m.label, content: m.content, category: m.category, pinned: m.pinned });
+  }
+
+  async function togglePinned(m: MemoryEntry) {
+    await fetch("/api/memory", {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ id: m.id, pinned: !m.pinned }),
+    });
+    load();
+  }
+
+  async function saveEdit(id: number) {
+    await fetch("/api/memory", {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ id, ...editDraft }),
+    });
+    setEditingId(null);
     load();
   }
 
   async function removeEntry(id: number) {
     await fetch(`/api/memory?id=${id}`, { method: "DELETE" });
+    load();
+  }
+
+  async function clearAllMemory() {
+    setClearingMemory(true);
+    await fetch("/api/memory?all=true", { method: "DELETE" });
+    setClearingMemory(false);
+    setConfirmClearMemory(false);
     load();
   }
 
@@ -137,19 +345,86 @@ function MemorySection() {
     <div className="border-t border-card-border pt-4 space-y-4">
       <div>
         <p className="text-sm">Long-term memory</p>
-        <p className="text-xs text-muted">Facts AIRA remembers and uses in every conversation. You control what&apos;s kept.</p>
+        <p className="text-xs text-muted">Facts AIRA remembers and uses when relevant to the conversation. You control what&apos;s kept.</p>
+
+        <div className="mt-2 flex flex-wrap gap-2">
+          <input
+            placeholder="Search memories…"
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+            className="flex-1 min-w-[8rem] rounded-lg border border-card-border bg-background px-2 py-1 text-xs"
+          />
+          <select
+            value={categoryFilter}
+            onChange={(e) => setCategoryFilter(e.target.value as MemoryCategory | "all")}
+            className="rounded-lg border border-card-border bg-background px-2 py-1 text-xs"
+          >
+            <option value="all">All categories</option>
+            {MEMORY_CATEGORIES.map((c) => (
+              <option key={c} value={c}>{c}</option>
+            ))}
+          </select>
+        </div>
+
         {entries.length === 0 ? (
           <p className="mt-2 text-xs text-muted">Nothing saved yet.</p>
         ) : (
           <ul className="mt-2 space-y-1">
-            {entries.map((m) => (
-              <li key={m.id} className="flex items-center justify-between gap-2 rounded-lg bg-background px-3 py-1.5 text-xs">
-                <span><strong>{m.label}:</strong> {m.content}</span>
-                <button onClick={() => removeEntry(m.id)} className="shrink-0 text-muted hover:text-red-500">Delete</button>
-              </li>
-            ))}
+            {entries.map((m) =>
+              editingId === m.id ? (
+                <li key={m.id} className="flex flex-wrap items-center gap-2 rounded-lg bg-background px-3 py-1.5 text-xs">
+                  <input
+                    value={editDraft.label}
+                    onChange={(e) => setEditDraft((d) => ({ ...d, label: e.target.value }))}
+                    className="rounded border border-card-border bg-card px-1.5 py-0.5"
+                  />
+                  <input
+                    value={editDraft.content}
+                    onChange={(e) => setEditDraft((d) => ({ ...d, content: e.target.value }))}
+                    className="flex-1 min-w-[8rem] rounded border border-card-border bg-card px-1.5 py-0.5"
+                  />
+                  <select
+                    value={editDraft.category}
+                    onChange={(e) => setEditDraft((d) => ({ ...d, category: e.target.value as MemoryCategory }))}
+                    className="rounded border border-card-border bg-card px-1.5 py-0.5"
+                  >
+                    {MEMORY_CATEGORIES.map((c) => (
+                      <option key={c} value={c}>{c}</option>
+                    ))}
+                  </select>
+                  <label className="flex items-center gap-1 text-[11px] text-muted">
+                    <input
+                      type="checkbox"
+                      checked={editDraft.pinned}
+                      onChange={(e) => setEditDraft((d) => ({ ...d, pinned: e.target.checked }))}
+                    />
+                    Pinned
+                  </label>
+                  <button onClick={() => saveEdit(m.id)} className="text-accent-sage hover:underline">Save</button>
+                  <button onClick={() => setEditingId(null)} className="text-muted hover:underline">Cancel</button>
+                </li>
+              ) : (
+                <li key={m.id} className="flex items-start justify-between gap-2 rounded-lg bg-background px-3 py-1.5 text-xs">
+                  <div>
+                    <span><strong>{m.label}:</strong> {m.content}</span>
+                    <div className="mt-0.5 text-[10px] text-muted">
+                      {m.category}
+                      {m.source === "ai_inferred" ? " · AI-noticed" : " · you"}
+                      {m.pinned ? " · pinned" : ""} · updated{" "}
+                      {new Date(m.updatedAt).toLocaleDateString()}
+                    </div>
+                  </div>
+                  <div className="flex shrink-0 gap-2">
+                    <button onClick={() => togglePinned(m)} className="text-muted hover:text-foreground">{m.pinned ? "Unpin" : "Pin"}</button>
+                    <button onClick={() => startEdit(m)} className="text-muted hover:text-foreground">Edit</button>
+                    <button onClick={() => removeEntry(m.id)} className="text-muted hover:text-red-500">Delete</button>
+                  </div>
+                </li>
+              ),
+            )}
           </ul>
         )}
+
         <form onSubmit={addEntry} className="mt-2 flex flex-wrap gap-2">
           <input
             placeholder="Label (e.g. School)"
@@ -163,8 +438,36 @@ function MemorySection() {
             onChange={(e) => setForm((f) => ({ ...f, content: e.target.value }))}
             className="flex-1 min-w-[10rem] rounded-lg border border-card-border bg-background px-2 py-1 text-xs"
           />
+          <select
+            value={form.category}
+            onChange={(e) => setForm((f) => ({ ...f, category: e.target.value as MemoryCategory }))}
+            className="rounded-lg border border-card-border bg-background px-2 py-1 text-xs"
+          >
+            {MEMORY_CATEGORIES.map((c) => (
+              <option key={c} value={c}>{c}</option>
+            ))}
+          </select>
           <button type="submit" className="rounded-lg border border-card-border px-3 py-1 text-xs hover:bg-background">Add</button>
         </form>
+
+        {entries.length > 0 && (
+          !confirmClearMemory ? (
+            <button
+              onClick={() => setConfirmClearMemory(true)}
+              className="mt-2 text-[11px] text-muted hover:text-red-500"
+            >
+              Clear all memories
+            </button>
+          ) : (
+            <div className="mt-2 flex items-center gap-2 text-xs">
+              <span>Delete every saved memory? This can&apos;t be undone.</span>
+              <button disabled={clearingMemory} onClick={clearAllMemory} className="rounded-lg bg-red-500 px-2 py-1 text-white">
+                {clearingMemory ? "Clearing…" : "Yes, clear all"}
+              </button>
+              <button onClick={() => setConfirmClearMemory(false)} className="rounded-lg border border-card-border px-2 py-1">Cancel</button>
+            </div>
+          )
+        )}
       </div>
 
       <div>
@@ -187,175 +490,184 @@ function MemorySection() {
   );
 }
 
-type WhatsAppStatus = {
-  accessToken: boolean;
-  phoneNumberId: boolean;
-  recipientNumber: boolean;
-  templateName: string;
-  templateLang: string;
-  configured: boolean;
-};
-
-function StatusDot({ ok }: { ok: boolean }) {
-  return <span className={`inline-block h-2 w-2 rounded-full ${ok ? "bg-green-500" : "bg-red-500"}`} />;
-}
-
-function WhatsAppSection() {
-  const { settings, update } = useSettings();
-  const [status, setStatus] = useState<WhatsAppStatus | null>(null);
-  const [testResult, setTestResult] = useState<string | null>(null);
-  const [testing, setTesting] = useState(false);
-
-  function load() {
-    fetch("/api/whatsapp/status").then((r) => r.json()).then(setStatus);
-  }
-  useEffect(load, []);
-
-  async function sendTest() {
-    setTesting(true);
-    setTestResult(null);
-    try {
-      const res = await fetch("/api/whatsapp/test", { method: "POST" });
-      const data = await res.json();
-      setTestResult(res.ok ? `Sent ✓ (message id ${data.messageId})` : `Failed: ${data.error}`);
-    } catch {
-      setTestResult("Failed: request error");
-    } finally {
-      setTesting(false);
-    }
-  }
-
-  if (!status) return null;
-
+function WhatsAppLinkOut({ onNavigate }: { onNavigate?: () => void }) {
   return (
-    <div className="border-t border-card-border pt-4 space-y-3">
-      <div className="flex items-center justify-between">
+    <div className="flex items-center justify-between border-t border-card-border pt-4">
+      <div>
         <p className="text-sm">WhatsApp reminders</p>
-        <span className="flex items-center gap-1.5 text-xs text-muted">
-          <StatusDot ok={status.configured} /> {status.configured ? "Configured" : "Not configured"}
-        </span>
+        <p className="text-xs text-muted">Connection, guided setup and reminders now live on their own page.</p>
       </div>
-
-      <ul className="space-y-1 text-xs text-muted">
-        <li><StatusDot ok={status.accessToken} /> WHATSAPP_ACCESS_TOKEN</li>
-        <li><StatusDot ok={status.phoneNumberId} /> WHATSAPP_PHONE_NUMBER_ID</li>
-        <li><StatusDot ok={status.recipientNumber} /> WHATSAPP_RECIPIENT_NUMBER</li>
-        <li>Template: {status.templateName} ({status.templateLang})</li>
-      </ul>
-
-      {!status.configured && (
-        <details className="text-xs text-muted">
-          <summary className="cursor-pointer text-foreground">How to set this up (requires a Meta Developer account)</summary>
-          <ol className="mt-2 ml-4 list-decimal space-y-1">
-            <li>Create a free Meta Developer account at developers.facebook.com and create an App with the WhatsApp product added.</li>
-            <li>Meta gives you a test Phone Number ID and a temporary access token (24h) — for a permanent token, create a System User in Business Settings.</li>
-            <li>Under WhatsApp → API Setup, add your own phone number as a verified test recipient (you&apos;ll get an OTP to confirm it).</li>
-            <li>For anything beyond the default &quot;hello_world&quot; sample template, create and submit a message template (e.g. a &quot;reminder_notification&quot; utility template with a text placeholder) for Meta&apos;s approval.</li>
-            <li>Set WHATSAPP_ACCESS_TOKEN, WHATSAPP_PHONE_NUMBER_ID, WHATSAPP_RECIPIENT_NUMBER (E.164 format, e.g. +91...), and optionally WHATSAPP_TEMPLATE_NAME / WHATSAPP_TEMPLATE_LANG in .env, then restart the app.</li>
-          </ol>
-        </details>
-      )}
-
-      <button
-        onClick={sendTest}
-        disabled={!status.configured || testing}
-        className="rounded-lg border border-card-border px-3 py-1.5 text-xs hover:bg-background disabled:opacity-50"
-      >
-        {testing ? "Sending…" : "Send test message"}
-      </button>
-      {testResult && <p className="text-xs text-muted">{testResult}</p>}
-
-      <div className="flex items-center justify-between border-t border-card-border pt-3">
-        <div>
-          <p className="text-sm">Daily discovery summary via WhatsApp</p>
-          <p className="text-xs text-muted">Sends a short digest of your Discover for Me feed.</p>
-        </div>
-        <Toggle checked={settings.whatsappDiscoverySummary} onChange={(v) => update({ whatsappDiscoverySummary: v })} />
-      </div>
-      {settings.whatsappDiscoverySummary && (
-        <div className="flex items-center gap-2">
-          <label className="text-xs text-muted">Delivery time</label>
-          <input
-            type="time"
-            value={settings.discoverySummaryTime}
-            onChange={(e) => update({ discoverySummaryTime: e.target.value })}
-            className="rounded-lg border border-card-border bg-background px-2 py-1 text-xs"
-          />
-        </div>
+      {onNavigate && (
+        <button onClick={onNavigate} className="shrink-0 rounded-lg border border-card-border px-3 py-1.5 text-xs hover:bg-background">
+          Open
+        </button>
       )}
     </div>
   );
 }
 
-type ReminderRow = {
-  id: number;
-  text: string;
-  dueAt: string;
-  channel: string;
-  repeat: string;
-  status: string;
-  lastError: string | null;
-};
+const EXPLANATION_STYLE_OPTIONS = [
+  { value: "simple", label: "Simple" },
+  { value: "balanced", label: "Balanced" },
+  { value: "detailed", label: "Detailed" },
+];
 
-function RemindersSection() {
-  const [reminders, setReminders] = useState<ReminderRow[]>([]);
+const RESPONSE_LENGTH_OPTIONS = [
+  { value: "short", label: "Short" },
+  { value: "medium", label: "Medium" },
+  { value: "long", label: "Long" },
+];
 
-  function load() {
-    fetch("/api/reminders").then((r) => r.json()).then(setReminders);
-  }
-  useEffect(load, []);
+const PREFERRED_LANGUAGE_OPTIONS = [
+  { value: "auto", label: "Match my message" },
+  { value: "English", label: "English" },
+  { value: "Tamil", label: "Tamil" },
+  { value: "Hindi", label: "Hindi" },
+  { value: "Spanish", label: "Spanish" },
+  { value: "French", label: "French" },
+];
 
-  async function act(id: number, action: "confirm" | "cancel") {
-    await fetch("/api/reminders", {
-      method: "PATCH",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ id, action }),
-    });
-    load();
-  }
+// Intl.supportedValuesOf isn't in every runtime (older Safari) — a short,
+// curated fallback keeps the control usable there instead of showing nothing.
+const FALLBACK_TIMEZONES = ["UTC", "Asia/Kolkata", "Asia/Colombo", "Asia/Dubai", "Asia/Singapore", "Europe/London", "America/New_York", "America/Los_Angeles", "Australia/Sydney"];
+const TIMEZONE_OPTIONS: string[] =
+  typeof Intl !== "undefined" && "supportedValuesOf" in Intl
+    ? (Intl as unknown as { supportedValuesOf: (key: string) => string[] }).supportedValuesOf("timeZone")
+    : FALLBACK_TIMEZONES;
 
-  async function remove(id: number) {
-    await fetch(`/api/reminders?id=${id}`, { method: "DELETE" });
-    load();
-  }
+function PersonalisationSection() {
+  const { settings, update } = useSettings();
+  const [learningDraft, setLearningDraft] = useState(settings.learningPreference ?? "");
+  const [prioritiesDraft, setPrioritiesDraft] = useState(settings.currentPriorities ?? "");
 
-  if (reminders.length === 0) {
-    return (
-      <div className="border-t border-card-border pt-4">
-        <p className="text-sm">Reminders</p>
-        <p className="mt-1 text-xs text-muted">None yet — ask AIRA in chat, e.g. &quot;remind me on WhatsApp to study Biology at 6pm&quot;.</p>
-      </div>
-    );
-  }
+  useEffect(() => {
+    setLearningDraft(settings.learningPreference ?? "");
+  }, [settings.learningPreference]);
+
+  useEffect(() => {
+    setPrioritiesDraft(settings.currentPriorities ?? "");
+  }, [settings.currentPriorities]);
 
   return (
-    <div className="border-t border-card-border pt-4 space-y-2">
-      <p className="text-sm">Reminders</p>
-      <ul className="space-y-1.5">
-        {reminders.map((r) => (
-          <li key={r.id} className="rounded-lg bg-background px-3 py-2 text-xs">
-            <div className="flex items-center justify-between gap-2">
-              <span>
-                {r.text} — {new Date(r.dueAt).toLocaleString()} ({r.channel}{r.repeat !== "once" ? `, ${r.repeat}` : ""})
-              </span>
-              <span className="shrink-0 text-muted">{r.status}</span>
-            </div>
-            {r.lastError && <p className="mt-1 text-red-500">Last error: {r.lastError}</p>}
-            <div className="mt-1 flex gap-2">
-              {r.status === "pending_confirmation" && (
-                <button onClick={() => act(r.id, "confirm")} className="text-accent-blue hover:underline">Confirm</button>
-              )}
-              {(r.status === "scheduled" || r.status === "pending_confirmation") && (
-                <button onClick={() => act(r.id, "cancel")} className="text-muted hover:text-red-500">Cancel</button>
-              )}
-              <button onClick={() => remove(r.id)} className="text-muted hover:text-red-500">Delete</button>
-            </div>
-          </li>
-        ))}
-      </ul>
+    <div className="space-y-3 border-t border-card-border pt-4">
+      <div>
+        <p className="text-sm">Personalisation</p>
+        <p className="text-xs text-muted">These are defaults AIRA follows — you can always ask for something different in the moment.</p>
+      </div>
+
+      <div className="space-y-1.5">
+        <p className="text-xs text-muted">Explanation style</p>
+        <div className="grid grid-cols-3 gap-2">
+          {EXPLANATION_STYLE_OPTIONS.map((opt) => (
+            <button
+              key={opt.value}
+              type="button"
+              onClick={() => update({ explanationStyle: opt.value as Settings["explanationStyle"] })}
+              className={`rounded-lg border px-2 py-1.5 text-sm transition-colors ${
+                settings.explanationStyle === opt.value
+                  ? "border-accent-sage bg-gradient-to-br from-accent-sage to-accent-lavender text-white"
+                  : "border-card-border text-muted hover:text-foreground"
+              }`}
+            >
+              {opt.label}
+            </button>
+          ))}
+        </div>
+      </div>
+
+      <div className="space-y-1.5">
+        <p className="text-xs text-muted">Response length</p>
+        <div className="grid grid-cols-3 gap-2">
+          {RESPONSE_LENGTH_OPTIONS.map((opt) => (
+            <button
+              key={opt.value}
+              type="button"
+              onClick={() => update({ responseLength: opt.value as Settings["responseLength"] })}
+              className={`rounded-lg border px-2 py-1.5 text-sm transition-colors ${
+                settings.responseLength === opt.value
+                  ? "border-accent-sage bg-gradient-to-br from-accent-sage to-accent-lavender text-white"
+                  : "border-card-border text-muted hover:text-foreground"
+              }`}
+            >
+              {opt.label}
+            </button>
+          ))}
+        </div>
+      </div>
+
+      <div className="space-y-1.5">
+        <p className="text-xs text-muted">Response language</p>
+        <select
+          value={settings.preferredLanguage ?? "auto"}
+          onChange={(e) => update({ preferredLanguage: e.target.value === "auto" ? null : e.target.value })}
+          className="w-full rounded-lg border border-card-border bg-background px-2 py-1.5 text-sm"
+        >
+          {PREFERRED_LANGUAGE_OPTIONS.map((l) => (
+            <option key={l.value} value={l.value}>{l.label}</option>
+          ))}
+        </select>
+      </div>
+
+      <div className="space-y-1.5">
+        <p className="text-xs text-muted">Learning preference</p>
+        <div className="flex gap-2">
+          <input
+            value={learningDraft}
+            onChange={(e) => setLearningDraft(e.target.value)}
+            maxLength={300}
+            placeholder="e.g. examples first, visual, step-by-step"
+            className="flex-1 rounded-lg border border-card-border bg-background px-2 py-1.5 text-sm"
+          />
+          <button
+            onClick={() => update({ learningPreference: learningDraft.trim() || null })}
+            className="rounded-lg border border-card-border px-3 py-1.5 text-xs hover:bg-background"
+          >
+            Save
+          </button>
+        </div>
+      </div>
+
+      <div className="space-y-1.5">
+        <p className="text-xs text-muted">Current priorities</p>
+        <div className="flex gap-2">
+          <input
+            value={prioritiesDraft}
+            onChange={(e) => setPrioritiesDraft(e.target.value)}
+            maxLength={300}
+            placeholder="e.g. board exams in March, learning Python"
+            className="flex-1 rounded-lg border border-card-border bg-background px-2 py-1.5 text-sm"
+          />
+          <button
+            onClick={() => update({ currentPriorities: prioritiesDraft.trim() || null })}
+            className="rounded-lg border border-card-border px-3 py-1.5 text-xs hover:bg-background"
+          >
+            Save
+          </button>
+        </div>
+      </div>
+
+      <div className="space-y-1.5">
+        <p className="text-xs text-muted">Timezone (used for your daily streak)</p>
+        <select
+          value={settings.timezone ?? ""}
+          onChange={(e) => update({ timezone: e.target.value || null })}
+          className="w-full rounded-lg border border-card-border bg-background px-2 py-1.5 text-sm"
+        >
+          <option value="">Use this device&apos;s default</option>
+          {TIMEZONE_OPTIONS.map((tz) => (
+            <option key={tz} value={tz}>{tz}</option>
+          ))}
+        </select>
+      </div>
     </div>
   );
 }
+
+const THEME_OPTIONS: { value: ThemeChoice; label: string; bg: string; sidebar: string }[] = [
+  { value: "system", label: "Auto", bg: "linear-gradient(135deg, #F4EBDC 50%, #071D18 50%)", sidebar: "#2B1C14" },
+  { value: "light", label: "Light", bg: "#F4EBDC", sidebar: "#2B1C14" },
+  { value: "dark", label: "Dark", bg: "#071D18", sidebar: "#2B1C14" },
+];
 
 const LANGUAGES = [
   { code: "en-US", label: "English (US)" },
@@ -367,12 +679,13 @@ const LANGUAGES = [
   { code: "fr-FR", label: "French" },
 ];
 
-export default function SettingsPanel() {
+export default function SettingsPanel({ onOpenWhatsApp }: { onOpenWhatsApp?: () => void }) {
   const { settings, update } = useSettings();
   const tts = useSpeechSynthesis();
   const [stt, setStt] = useState(false);
   const [ttsSupported, setTtsSupported] = useState(false);
   const [nameDraft, setNameDraft] = useState(settings.userName ?? "");
+  const [helpWithDraft, setHelpWithDraft] = useState(settings.helpWith ?? "");
 
   useEffect(() => {
     setStt(isSpeechRecognitionSupported());
@@ -383,9 +696,20 @@ export default function SettingsPanel() {
     setNameDraft(settings.userName ?? "");
   }, [settings.userName]);
 
+  useEffect(() => {
+    setHelpWithDraft(settings.helpWith ?? "");
+  }, [settings.helpWith]);
+
+  const CONTEXT_OPTIONS = [
+    { value: "student", label: "Student" },
+    { value: "professional", label: "Professional" },
+    { value: "personal", label: "Personal life" },
+    { value: "other", label: "Something else" },
+  ];
+
   return (
     <div className="space-y-5 rounded-2xl border border-card-border bg-card p-5">
-      <h2 className="text-sm font-medium">Settings</h2>
+      <AccountSection />
 
       <div className="space-y-2">
         <p className="text-sm">Your name</p>
@@ -406,6 +730,43 @@ export default function SettingsPanel() {
         </div>
       </div>
 
+      <div className="space-y-2 border-t border-card-border pt-4">
+        <p className="text-sm">About you</p>
+        <div className="grid grid-cols-2 gap-2">
+          {CONTEXT_OPTIONS.map((opt) => (
+            <button
+              key={opt.value}
+              type="button"
+              onClick={() => update({ userContext: opt.value })}
+              className={`rounded-lg border px-2 py-1.5 text-sm transition-colors ${
+                settings.userContext === opt.value
+                  ? "border-accent-sage bg-gradient-to-br from-accent-sage to-accent-lavender text-white"
+                  : "border-card-border text-muted hover:text-foreground"
+              }`}
+            >
+              {opt.label}
+            </button>
+          ))}
+        </div>
+        <div className="flex gap-2">
+          <input
+            value={helpWithDraft}
+            onChange={(e) => setHelpWithDraft(e.target.value)}
+            maxLength={300}
+            placeholder="What do you want AIRA's help with?"
+            className="flex-1 rounded-lg border border-card-border bg-background px-2 py-1.5 text-sm"
+          />
+          <button
+            onClick={() => update({ helpWith: helpWithDraft.trim() || null })}
+            className="rounded-lg border border-card-border px-3 py-1.5 text-xs hover:bg-background"
+          >
+            Save
+          </button>
+        </div>
+      </div>
+
+      <PersonalisationSection />
+
       <div className="flex items-center justify-between">
         <div>
           <p className="text-sm">Voice responses</p>
@@ -420,6 +781,17 @@ export default function SettingsPanel() {
           <p className="text-xs text-muted">Greet you automatically when you open AIRA.</p>
         </div>
         <Toggle checked={settings.autoGreeting} onChange={(v) => update({ autoGreeting: v })} />
+      </div>
+
+      <div className="flex items-center justify-between">
+        <div>
+          <p className="text-sm">Real-time Voice Mode (beta)</p>
+          <p className="text-xs text-muted">
+            Continuous, interruptible voice conversation. Uses a different AI connection with usage limits we
+            haven&apos;t fully confirmed yet — off by default. Speech speed/volume below don&apos;t apply to this mode.
+          </p>
+        </div>
+        <Toggle checked={settings.realtimeVoiceEnabled} onChange={(v) => update({ realtimeVoiceEnabled: v })} />
       </div>
 
       {ttsSupported && (
@@ -488,39 +860,30 @@ export default function SettingsPanel() {
         </div>
       )}
 
-      <div className="flex items-center justify-between">
+      <div className="space-y-2.5">
         <p className="text-sm">Appearance</p>
-        <select
-          value={settings.theme}
-          onChange={(e) => {
-            const next = e.target.value as ThemeChoice;
-            update({ theme: next });
-            setTheme(next);
-          }}
-          className="rounded-lg border border-card-border bg-background px-2 py-1.5 text-sm"
-        >
-          <option value="system">Auto</option>
-          <option value="light">Light</option>
-          <option value="dark">Dark</option>
-        </select>
+        <div className="grid grid-cols-3 gap-2.5">
+          {THEME_OPTIONS.map((opt) => (
+            <button
+              key={opt.value}
+              onClick={() => {
+                update({ theme: opt.value });
+                setTheme(opt.value);
+              }}
+              className={`rounded-[10px] border p-2 text-center transition-colors ${
+                settings.theme === opt.value ? "border-accent-sage bg-light-sage" : "border-card-border hover:bg-background"
+              }`}
+            >
+              <span className="flex h-10 w-full overflow-hidden rounded-md border border-card-border">
+                <span className="w-1/3" style={{ background: opt.sidebar }} />
+                <span className="flex-1" style={{ background: opt.bg }} />
+              </span>
+              <span className="mt-1.5 block text-xs font-medium text-foreground">{opt.label}</span>
+            </button>
+          ))}
+        </div>
       </div>
 
-      <div className="flex items-center justify-between">
-        <div>
-          <p className="text-sm">Galaxy background intensity</p>
-          <p className="text-xs text-muted">Stars/nebula only show in dark mode.</p>
-        </div>
-        <select
-          value={settings.galaxyIntensity}
-          onChange={(e) => update({ galaxyIntensity: e.target.value as typeof settings.galaxyIntensity })}
-          className="rounded-lg border border-card-border bg-background px-2 py-1.5 text-sm"
-        >
-          <option value="off">Off</option>
-          <option value="low">Low</option>
-          <option value="medium">Medium</option>
-          <option value="high">High</option>
-        </select>
-      </div>
 
       <div className="border-t border-card-border pt-4">
         <p className="text-sm">Voice capabilities in this browser</p>
@@ -535,8 +898,7 @@ export default function SettingsPanel() {
 
       <InterestsSection />
       <MemorySection />
-      <WhatsAppSection />
-      <RemindersSection />
+      <WhatsAppLinkOut onNavigate={onOpenWhatsApp} />
 
       <div className="border-t border-card-border pt-4">
         <p className="text-sm">AI model</p>

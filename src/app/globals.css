@@ -1,50 +1,203 @@
 @import "tailwindcss";
 
 :root {
-  --background: #f5f6fb;
-  --foreground: #16182b;
-  --card: #ffffff;
-  --card-border: #e3e6f3;
-  --muted: #6b7083;
-  --accent-blue: #3b6ef0;
-  --accent-violet: #8b5cf6;
-  --accent-gradient: linear-gradient(135deg, #3b6ef0, #8b5cf6);
+  /* Forest Luxury Botanical — dark emerald forest + walnut wood + antique
+     champagne gold + warm copper. Light is a lighter-weight companion in the
+     same material family (parchment/ivory/gold), not a separate identity.
+     Existing token NAMES are kept unchanged on purpose — nearly every
+     component already consumes these semantically (bg-card, border-card-border,
+     the accent-sage/accent-lavender gradient used for primary CTAs, etc.), so
+     repointing the VALUES cascades the new palette through the whole app
+     without touching most component files. */
+  --background: #f4ebdc; /* warm parchment ivory */
+  --background-secondary: #faf3e6;
+  --surface-subtle: #efe3ce;
+  --foreground: #2b1c14; /* dark walnut text */
+  --text-body: #42301f;
+  --text-secondary: #6b5438;
+  --text-muted: #9c8868;
+  --card: #fffbf3; /* ivory card */
+  --card-secondary: #f1e3cc; /* champagne tint */
+  --card-border: #c9a877; /* antique gold */
+  --divider: #e3d3b0;
+  --muted: #6b5438;
+
+  --accent-sage: #b58a56; /* antique gold — primary accent */
+  --deep-sage: #8a6a3f;
+  --dark-sage: #6b4a26; /* walnut-brown solid CTA background */
+  --pale-sage: #efe1c4;
+  --light-sage: #f6ecd8;
+
+  --accent-lavender: #c77d4d; /* warm copper — secondary accent */
+  --pale-lavender: #f0dcc9;
+  --muted-purple: #9c6b46;
+
+  --accent-champagne: #d7b78b;
+  --muted-gold: #9c7a4a;
+  --pale-gold: #ecd9b3;
+
+  --accent-gradient: linear-gradient(135deg, #b58a56, #c77d4d);
+
+  /* The sidebar is a constant piece of wooden furniture, not a themed surface —
+     it stays walnut-and-gold in both light and dark, so these are defined once
+     here and intentionally NOT redefined in the dark-theme blocks below. */
+  --sidebar-bg: #2b1c14;
+  --sidebar-bg-elevated: rgba(215, 183, 139, 0.14); /* warm golden hover illumination */
+  --sidebar-foreground: #f1e3cc;
+  --sidebar-muted: rgba(241, 227, 204, 0.6);
+  --sidebar-border: rgba(181, 138, 86, 0.4);
+  --sidebar-active-bg: #5c3a22; /* copper-brown active indicator */
+  --sidebar-active-fg: #f1e3cc;
+
+  /* The parchment quotation surface is a constant physical material too —
+     always warm ivory paper with dark walnut ink, regardless of theme. */
+  --parchment-ink: #2b1c14;
+  --parchment-ink-muted: #6b5438;
+
+  /* Validated categorical chart palette (dataviz skill reference instance) — fixed
+     order, never cycled or reassigned per-render. Passes adjacent-pair CVD/contrast
+     gates for line/bar charts in both light and dark. Left untouched by the visual
+     redesign — these are tuned for data legibility, not brand identity. */
+  --chart-series-1: #2a78d6;
+  --chart-series-2: #eb6834;
+  --chart-series-3: #1baf7a;
+  --chart-series-4: #eda100;
+  --chart-series-5: #e87ba4;
+  --chart-series-6: #008300;
+  --chart-series-7: #4a3aa7;
+  --chart-series-8: #e34948;
 }
 
 :root[data-theme="dark"] {
-  --background: #0e0f1a;
-  --foreground: #eef0fa;
-  --card: #171a2b;
-  --card-border: #2a2e45;
-  --muted: #9498ad;
-  --accent-blue: #5b8bff;
-  --accent-violet: #a78bfa;
-  --accent-gradient: linear-gradient(135deg, #5b8bff, #a78bfa);
+  /* The primary showcase look — a forest interior at night. */
+  --background: #071d18;
+  --background-secondary: #0b2921;
+  --surface-subtle: #10382b;
+  --foreground: #f1e3cc;
+  --text-body: #e4d9be;
+  --text-secondary: #c7b99f;
+  --text-muted: #96a08c;
+  --card: #0e2b22; /* deep emerald glass */
+  --card-secondary: #143326;
+  --card-border: #8a6a3f; /* antique gold, thin */
+  --divider: #2a4337;
+  --muted: #c7b99f;
+
+  --accent-sage: #d7b78b; /* champagne gold */
+  --deep-sage: #b58a56;
+  --dark-sage: #3a2a1c; /* dark walnut CTA background */
+  --pale-sage: #1a3a2e;
+  --light-sage: #1f4535;
+
+  --accent-lavender: #c77d4d; /* copper */
+  --pale-lavender: #3a2418;
+  --muted-purple: #c98f63;
+
+  --accent-champagne: #e8d4ae;
+  --muted-gold: #c2a06b;
+  --pale-gold: #4a3b26;
+
+  --accent-gradient: linear-gradient(135deg, #d7b78b, #c77d4d);
+
+  --chart-series-1: #3987e5;
+  --chart-series-2: #d95926;
+  --chart-series-3: #199e70;
+  --chart-series-4: #c98500;
+  --chart-series-5: #d55181;
+  --chart-series-6: #008300;
+  --chart-series-7: #9085e9;
+  --chart-series-8: #e66767;
 }
 
+/* Auto mode: when the user hasn't explicitly picked light/dark (no data-theme
+   attribute — see src/lib/theme.ts), follow the OS/browser preference live.
+   An explicit choice always wins in both directions, which is why this is
+   guarded with :not([data-theme="light"]) here and repeated verbatim under
+   :root[data-theme="dark"] above for the explicit-dark case. */
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) {
-    --background: #0e0f1a;
-    --foreground: #eef0fa;
-    --card: #171a2b;
-    --card-border: #2a2e45;
-    --muted: #9498ad;
-    --accent-blue: #5b8bff;
-    --accent-violet: #a78bfa;
-    --accent-gradient: linear-gradient(135deg, #5b8bff, #a78bfa);
+    --background: #071d18;
+    --background-secondary: #0b2921;
+    --surface-subtle: #10382b;
+    --foreground: #f1e3cc;
+    --text-body: #e4d9be;
+    --text-secondary: #c7b99f;
+    --text-muted: #96a08c;
+    --card: #0e2b22;
+    --card-secondary: #143326;
+    --card-border: #8a6a3f;
+    --divider: #2a4337;
+    --muted: #c7b99f;
+
+    --accent-sage: #d7b78b;
+    --deep-sage: #b58a56;
+    --dark-sage: #3a2a1c;
+    --pale-sage: #1a3a2e;
+    --light-sage: #1f4535;
+
+    --accent-lavender: #c77d4d;
+    --pale-lavender: #3a2418;
+    --muted-purple: #c98f63;
+
+    --accent-champagne: #e8d4ae;
+    --muted-gold: #c2a06b;
+    --pale-gold: #4a3b26;
+
+    --accent-gradient: linear-gradient(135deg, #d7b78b, #c77d4d);
+
+    --chart-series-1: #3987e5;
+    --chart-series-2: #d95926;
+    --chart-series-3: #199e70;
+    --chart-series-4: #c98500;
+    --chart-series-5: #d55181;
+    --chart-series-6: #008300;
+    --chart-series-7: #9085e9;
+    --chart-series-8: #e66767;
   }
 }
 
 @theme inline {
   --color-background: var(--background);
+  --color-background-secondary: var(--background-secondary);
+  --color-surface-subtle: var(--surface-subtle);
   --color-foreground: var(--foreground);
+  --color-text-body: var(--text-body);
+  --color-text-secondary: var(--text-secondary);
+  --color-text-muted: var(--text-muted);
   --color-card: var(--card);
+  --color-card-secondary: var(--card-secondary);
   --color-card-border: var(--card-border);
+  --color-divider: var(--divider);
   --color-muted: var(--muted);
-  --color-accent-blue: var(--accent-blue);
-  --color-accent-violet: var(--accent-violet);
+  --color-accent-sage: var(--accent-sage);
+  --color-deep-sage: var(--deep-sage);
+  --color-dark-sage: var(--dark-sage);
+  --color-pale-sage: var(--pale-sage);
+  --color-light-sage: var(--light-sage);
+  --color-accent-lavender: var(--accent-lavender);
+  --color-pale-lavender: var(--pale-lavender);
+  --color-muted-purple: var(--muted-purple);
+  --color-accent-champagne: var(--accent-champagne);
+  --color-muted-gold: var(--muted-gold);
+  --color-pale-gold: var(--pale-gold);
+  --color-sidebar: var(--sidebar-bg);
+  --color-sidebar-elevated: var(--sidebar-bg-elevated);
+  --color-sidebar-foreground: var(--sidebar-foreground);
+  --color-sidebar-muted: var(--sidebar-muted);
+  --color-sidebar-border: var(--sidebar-border);
+  --color-sidebar-active: var(--sidebar-active-bg);
+  --color-sidebar-active-foreground: var(--sidebar-active-fg);
+  --color-chart-series-1: var(--chart-series-1);
+  --color-chart-series-2: var(--chart-series-2);
+  --color-chart-series-3: var(--chart-series-3);
+  --color-chart-series-4: var(--chart-series-4);
+  --color-chart-series-5: var(--chart-series-5);
+  --color-chart-series-6: var(--chart-series-6);
+  --color-chart-series-7: var(--chart-series-7);
+  --color-chart-series-8: var(--chart-series-8);
   --font-sans: var(--font-geist-sans);
   --font-mono: var(--font-geist-mono);
+  --font-serif: var(--font-fraunces);
 }
 
 body {
@@ -54,13 +207,13 @@ body {
 }
 
 @keyframes orb-idle-pulse {
-  0%, 100% { transform: scale(1); box-shadow: 0 0 60px 10px rgba(91, 139, 255, 0.35); }
-  50% { transform: scale(1.03); box-shadow: 0 0 90px 20px rgba(167, 139, 250, 0.45); }
+  0%, 100% { transform: scale(1); box-shadow: 0 0 32px 6px rgba(124, 148, 115, 0.28); }
+  50% { transform: scale(1.02); box-shadow: 0 0 44px 10px rgba(166, 155, 196, 0.32); }
 }
 
 @keyframes orb-listening-pulse {
-  0%, 100% { transform: scale(1); box-shadow: 0 0 70px 14px rgba(91, 139, 255, 0.5); }
-  50% { transform: scale(1.08); box-shadow: 0 0 110px 28px rgba(139, 92, 246, 0.6); }
+  0%, 100% { transform: scale(1); box-shadow: 0 0 36px 8px rgba(124, 148, 115, 0.38); }
+  50% { transform: scale(1.05); box-shadow: 0 0 56px 14px rgba(166, 155, 196, 0.42); }
 }
 
 @keyframes orb-speaking-pulse {
@@ -91,10 +244,25 @@ body {
   75% { transform: translateX(4px); }
 }
 
+/* Phase 9 — RealtimeVoiceMode only. Reuses the same sage/champagne/lavender
+   palette as every other orb state; no new colors introduced. */
+@keyframes orb-connecting-pulse {
+  0%, 100% { transform: scale(0.98); box-shadow: 0 0 28px 5px rgba(166, 155, 196, 0.3); }
+  50% { transform: scale(1.01); box-shadow: 0 0 40px 9px rgba(166, 155, 196, 0.5); }
+}
+
+@keyframes orb-interrupted-pulse {
+  0% { transform: scale(1); }
+  40% { transform: scale(0.94); box-shadow: 0 0 46px 12px rgba(166, 155, 196, 0.55); }
+  100% { transform: scale(1); }
+}
+
 .animate-orb-idle { animation: orb-idle-pulse 3.5s ease-in-out infinite; }
 .animate-orb-listening { animation: orb-listening-pulse 1.4s ease-in-out infinite; }
 .animate-orb-speaking { animation: orb-speaking-pulse 0.9s ease-in-out infinite; }
 .animate-orb-error { animation: orb-error-shake 0.4s ease-in-out 2; }
+.animate-orb-connecting { animation: orb-connecting-pulse 1.8s ease-in-out infinite; }
+.animate-orb-interrupted { animation: orb-interrupted-pulse 0.35s ease-out 1; }
 .animate-ring { animation: ring-expand 1.8s ease-out infinite; }
 .animate-spin-slow { animation: spin-slow 2.2s linear infinite; }
 .animate-wave-bar { animation: wave-bar 0.9s ease-in-out infinite; }
@@ -136,7 +304,75 @@ body {
 
 @media (prefers-reduced-motion: reduce) {
   .galaxy-star, .galaxy-nebula, .animate-orb-idle, .animate-orb-listening,
-  .animate-orb-speaking, .animate-ring, .animate-spin-slow, .animate-wave-bar {
+  .animate-orb-speaking, .animate-ring, .animate-spin-slow, .animate-wave-bar,
+  .animate-orb-connecting, .animate-orb-interrupted {
     animation: none !important;
+  }
+}
+
+@keyframes petal-fall {
+  0% { transform: translateY(-10%) rotate(0deg); opacity: 0; }
+  10% { opacity: 1; }
+  100% { transform: translateY(110vh) rotate(260deg); opacity: 0; }
+}
+
+@keyframes sparkle-pop {
+  0% { transform: scale(0) rotate(0deg); opacity: 0; }
+  40% { transform: scale(1) rotate(90deg); opacity: 1; }
+  100% { transform: scale(0.4) rotate(180deg); opacity: 0; }
+}
+
+.animate-petal-fall { animation: petal-fall linear forwards; }
+.animate-sparkle-pop { animation: sparkle-pop ease-out forwards; }
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-petal-fall, .animate-sparkle-pop {
+    animation: none !important;
+    opacity: 0 !important;
+  }
+}
+
+/* ---- Forest Luxury Botanical: bespoke surface textures ---- */
+
+/* Restrained wood grain for the sidebar — layered diagonal streaks at varied
+   angles/opacities read as grain at a glance without a repeating, noisy tile. */
+.wood-grain {
+  background-color: var(--sidebar-bg);
+  background-image:
+    repeating-linear-gradient(100deg, rgba(0,0,0,0.16) 0px, rgba(0,0,0,0.16) 1px, transparent 1px, transparent 9px),
+    repeating-linear-gradient(97deg, rgba(215,183,139,0.05) 0px, rgba(215,183,139,0.05) 2px, transparent 2px, transparent 23px),
+    linear-gradient(160deg, #3a2a1c 0%, #2b1c14 45%, #231609 100%);
+  box-shadow: inset 0 1px 0 rgba(215, 183, 139, 0.12), inset 0 0 40px rgba(0, 0, 0, 0.35);
+}
+
+/* Shared "forest glass" card treatment — thin gold border + soft inner
+   highlight + restrained outer shadow, layered on top of the existing
+   bg-card/border-card-border tokens rather than replacing them. */
+.glass-panel {
+  box-shadow:
+    inset 0 1px 0 rgba(241, 227, 204, 0.06),
+    0 10px 30px -18px rgba(7, 29, 24, 0.55);
+}
+
+/* Antique parchment surface for the quotation card — warm paper tone, a
+   faint fibrous texture, and slightly irregular corners so it reads as a
+   physical card rather than a flat rectangle. */
+.parchment-surface {
+  background-color: #f1e3cc;
+  background-image:
+    radial-gradient(circle at 20% 30%, rgba(181,138,86,0.08) 0, transparent 45%),
+    radial-gradient(circle at 80% 70%, rgba(107,84,56,0.08) 0, transparent 50%),
+    linear-gradient(135deg, #f6ecd8 0%, #f1e3cc 55%, #ecdbbd 100%);
+  border-radius: 3px 14px 6px 16px / 14px 4px 16px 6px;
+  box-shadow: 0 8px 22px -12px rgba(43, 28, 20, 0.45);
+}
+
+:root[data-theme="dark"] .parchment-surface {
+  background-color: #ecdbbd;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) .parchment-surface {
+    background-color: #ecdbbd;
   }
 }

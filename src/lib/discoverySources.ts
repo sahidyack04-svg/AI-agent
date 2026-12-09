@@ -26,9 +26,21 @@ export const INTEREST_CATALOG = [
   "Current Affairs and World News",
 ] as const;
 
+// Direct-publisher feeds (not Google News) so these categories get real per-article
+// images — either embedded directly in the feed, or resolved from the article's own
+// og:image (see resolveArticleImage in discovery.ts; only works for a real publisher
+// URL, which is why Google News itself is deliberately excluded from this list).
 const EXTRA_FEEDS: Record<string, FeedSource[]> = {
   "Programming and Software Development": [{ url: "https://hnrss.org/frontpage", label: "Hacker News" }],
+  "Artificial Intelligence and Machine Learning": [
+    { url: "https://www.theverge.com/rss/ai-artificial-intelligence/index.xml", label: "The Verge" },
+  ],
   "Space, Astronomy and NASA": [{ url: "https://www.nasa.gov/feed/", label: "NASA" }],
+  "Photography and Video Editing": [{ url: "https://petapixel.com/feed/", label: "PetaPixel" }],
+  "Art, Drawing and Design": [{ url: "https://www.thisiscolossal.com/feed/", label: "Colossal" }],
+  "Sports and Fitness": [{ url: "http://feeds.bbci.co.uk/sport/rss.xml", label: "BBC Sport" }],
+  Gaming: [{ url: "https://feeds.ign.com/ign/all", label: "IGN" }],
+  "Nature and Environment": [{ url: "https://news.mongabay.com/feed/", label: "Mongabay" }],
 };
 
 export function feedsForInterest(interest: string): FeedSource[] {

@@ -1,18 +1,52 @@
 "use client";
 
-import type { ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
+import SidebarGlance from "./SidebarGlance";
 
-export type Section = "assistant" | "discover" | "schedule" | "weather" | "study" | "activities" | "settings";
+export type Section =
+  | "dashboard"
+  | "assistant"
+  | "discover"
+  | "syllabus"
+  | "schedule"
+  | "study"
+  | "academics"
+  | "activities"
+  | "leaderboard"
+  | "whatsapp"
+  | "settings";
 
-const NAV: { id: Section; label: string; icon: ReactNode; ready: boolean }[] = [
-  { id: "assistant", label: "AIRA Assistant", icon: <SparkIcon />, ready: true },
-  { id: "discover", label: "Discover for Me", icon: <CompassIcon />, ready: true },
-  { id: "schedule", label: "Today's Schedule", icon: <CalendarIcon />, ready: true },
-  { id: "weather", label: "Weather", icon: <CloudIcon />, ready: true },
-  { id: "study", label: "Study Progress", icon: <BookIcon />, ready: true },
-  { id: "activities", label: "Recent Activities", icon: <ActivityIcon />, ready: true },
-  { id: "settings", label: "Settings", icon: <GearIcon />, ready: true },
+type NavItem = { id: Section; label: string; icon: ReactNode };
+
+const GROUPS: { label: string; items: NavItem[] }[] = [
+  {
+    label: "Overview",
+    items: [
+      { id: "dashboard", label: "Dashboard", icon: <HomeIcon /> },
+      { id: "assistant", label: "Chat", icon: <SparkIcon /> },
+    ],
+  },
+  {
+    label: "Academics",
+    items: [
+      { id: "syllabus", label: "Syllabus Intelligence", icon: <LayersIcon /> },
+      { id: "schedule", label: "Today's Schedule", icon: <CalendarIcon /> },
+      { id: "study", label: "Study Progress", icon: <BookIcon /> },
+      { id: "academics", label: "Academic Progress", icon: <GraduationCapIcon /> },
+      { id: "activities", label: "Recent Activities", icon: <ActivityIcon /> },
+      { id: "leaderboard", label: "Leaderboard", icon: <LeaderboardIcon /> },
+    ],
+  },
+  {
+    label: "Personal",
+    items: [
+      { id: "discover", label: "Discover", icon: <CompassIcon /> },
+      { id: "whatsapp", label: "WhatsApp Reminders", icon: <WhatsAppIcon /> },
+    ],
+  },
 ];
+
+const COLLAPSE_KEY = "aira-sidebar-collapsed";
 
 export default function Sidebar({
   active,
@@ -21,33 +55,132 @@ export default function Sidebar({
   active: Section;
   onSelect: (s: Section) => void;
 }) {
+  const [collapsed, setCollapsed] = useState(false);
+
+  useEffect(() => {
+    setCollapsed(localStorage.getItem(COLLAPSE_KEY) === "1");
+  }, []);
+
+  function toggleCollapsed() {
+    setCollapsed((c) => {
+      const next = !c;
+      localStorage.setItem(COLLAPSE_KEY, next ? "1" : "0");
+      return next;
+    });
+  }
+
   return (
-    <nav className="flex gap-2 overflow-x-auto pb-1 lg:w-56 lg:flex-col lg:overflow-visible lg:pb-0">
-      {NAV.map((item) => (
-        <button
-          key={item.id}
-          onClick={() => onSelect(item.id)}
-          className={`flex shrink-0 items-center gap-2.5 rounded-xl px-3 py-2.5 text-sm transition-colors lg:shrink ${
-            active === item.id
-              ? "bg-gradient-to-br from-accent-blue to-accent-violet text-white"
-              : "text-muted hover:bg-card hover:text-foreground"
-          }`}
-        >
-          <span className="opacity-90">{item.icon}</span>
-          <span className="whitespace-nowrap">{item.label}</span>
-          {!item.ready && active !== item.id && (
-            <span className="ml-auto hidden rounded-full bg-background px-1.5 py-0.5 text-[10px] text-muted lg:inline">
-              soon
+    <aside
+      className={`wood-grain flex flex-col gap-4 rounded-2xl border border-sidebar-border p-3 text-sidebar-foreground lg:shrink-0 lg:p-4 ${
+        collapsed ? "lg:w-[72px]" : "lg:w-60"
+      }`}
+    >
+      <div className="flex items-center justify-between gap-2 px-1.5 pb-1 pt-1">
+        <div className="flex items-center gap-2.5">
+          <LeafMark />
+          {!collapsed && (
+            <span
+              className="bg-gradient-to-br from-accent-champagne to-accent-lavender bg-clip-text font-serif text-xl italic tracking-tight text-transparent"
+              style={{ filter: "drop-shadow(0 1px 0 rgba(0,0,0,0.25))" }}
+            >
+              AIRA
             </span>
           )}
+        </div>
+        <button
+          onClick={toggleCollapsed}
+          title={collapsed ? "Expand sidebar" : "Collapse sidebar"}
+          className="hidden h-7 w-7 shrink-0 items-center justify-center rounded-lg text-sidebar-muted transition-colors hover:bg-sidebar-elevated hover:text-sidebar-foreground lg:flex"
+        >
+          <CollapseIcon flipped={collapsed} />
         </button>
-      ))}
-    </nav>
+      </div>
+
+      <nav className="flex gap-1.5 overflow-x-auto pb-1 lg:flex-col lg:gap-4 lg:overflow-visible lg:pb-0">
+        {GROUPS.map((group) => (
+          <div key={group.label} className="flex shrink-0 gap-1.5 lg:flex-col lg:gap-1">
+            {!collapsed && (
+              <p className="hidden px-3 pb-1 text-[10px] font-semibold uppercase tracking-wide text-sidebar-muted lg:block">
+                {group.label}
+              </p>
+            )}
+            {group.items.map((item) => (
+              <button
+                key={item.id}
+                onClick={() => onSelect(item.id)}
+                title={collapsed ? item.label : undefined}
+                className={`flex shrink-0 items-center gap-2.5 rounded-xl border px-3 py-2.5 text-sm transition-all lg:shrink ${
+                  collapsed ? "lg:justify-center" : ""
+                } ${
+                  active === item.id
+                    ? "border-sidebar-border bg-sidebar-active font-medium text-sidebar-active-foreground"
+                    : "border-transparent text-sidebar-muted hover:bg-sidebar-elevated hover:text-sidebar-foreground"
+                }`}
+                style={active === item.id ? { boxShadow: "0 0 0 1px rgba(199,125,77,0.25), 0 2px 10px -2px rgba(199,125,77,0.45)" } : undefined}
+              >
+                <span className={active === item.id ? "opacity-100 text-accent-champagne" : "opacity-80"}>{item.icon}</span>
+                {!collapsed && <span className="whitespace-nowrap">{item.label}</span>}
+              </button>
+            ))}
+          </div>
+        ))}
+      </nav>
+
+      {!collapsed && (
+        <div className="hidden flex-1 flex-col justify-center lg:flex">
+          <SidebarGlance onOpenDashboard={() => onSelect("dashboard")} />
+        </div>
+      )}
+
+      <div className="border-t border-sidebar-border pt-2">
+        <button
+          onClick={() => onSelect("settings")}
+          title={collapsed ? "Settings" : undefined}
+          className={`flex w-full items-center gap-2.5 rounded-xl px-3 py-2.5 text-sm transition-colors ${
+            collapsed ? "justify-center" : ""
+          } ${
+            active === "settings"
+              ? "bg-sidebar-active font-medium text-sidebar-active-foreground"
+              : "text-sidebar-muted hover:bg-sidebar-elevated hover:text-sidebar-foreground"
+          }`}
+        >
+          <GearIcon />
+          {!collapsed && <span>Settings</span>}
+        </button>
+
+        {!collapsed && (
+          <div className="mt-2 hidden items-center gap-2 px-1.5 text-[11px] text-sidebar-muted lg:flex">
+            <LeafMark small />
+            <span>Calm, focused study.</span>
+          </div>
+        )}
+      </div>
+    </aside>
+  );
+}
+
+// A restrained botanical mark for the wordmark/footer — a single stem, not a busy illustration.
+function LeafMark({ small = false }: { small?: boolean }) {
+  const size = small ? 14 : 20;
+  return (
+    <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" className="shrink-0 opacity-90">
+      <path d="M12 21V8" strokeLinecap="round" />
+      <path d="M12 13c0-4 3-7 7-7-1 4-3 7-7 7Z" />
+      <path d="M12 17c0-3.5-2.5-6-6-6 .8 3.3 2.8 5.3 6 6Z" />
+    </svg>
   );
 }
 
 function iconProps() {
   return { width: 18, height: 18, viewBox: "0 0 24 24", fill: "none", stroke: "currentColor", strokeWidth: 2 } as const;
+}
+
+function CollapseIcon({ flipped }: { flipped: boolean }) {
+  return (
+    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" style={{ transform: flipped ? "rotate(180deg)" : undefined }}>
+      <path d="M15 5 8 12l7 7" strokeLinecap="round" strokeLinejoin="round" />
+    </svg>
+  );
 }
 
 function SparkIcon() {
@@ -65,10 +198,20 @@ function CalendarIcon() {
     </svg>
   );
 }
-function CloudIcon() {
+function HomeIcon() {
   return (
     <svg {...iconProps()}>
-      <path d="M7 18a4 4 0 1 1 .6-7.96A5 5 0 0 1 17 11a3.5 3.5 0 0 1 0 7H7Z" />
+      <path d="M4 10.5 12 4l8 6.5" strokeLinecap="round" strokeLinejoin="round" />
+      <path d="M6 9.5V20h12V9.5" strokeLinecap="round" strokeLinejoin="round" />
+      <path d="M10 20v-6h4v6" strokeLinecap="round" strokeLinejoin="round" />
+    </svg>
+  );
+}
+function LayersIcon() {
+  return (
+    <svg {...iconProps()}>
+      <path d="M12 3 3 8l9 5 9-5-9-5Z" strokeLinejoin="round" />
+      <path d="M3 13l9 5 9-5" strokeLinecap="round" strokeLinejoin="round" />
     </svg>
   );
 }
@@ -80,10 +223,27 @@ function BookIcon() {
     </svg>
   );
 }
+function GraduationCapIcon() {
+  return (
+    <svg {...iconProps()}>
+      <path d="M2 9.5 12 5l10 4.5-10 4.5-10-4.5Z" strokeLinejoin="round" />
+      <path d="M6 11.5V17c0 1.1 2.69 2.5 6 2.5s6-1.4 6-2.5v-5.5" strokeLinecap="round" />
+      <path d="M22 9.5V15" strokeLinecap="round" />
+    </svg>
+  );
+}
 function ActivityIcon() {
   return (
     <svg {...iconProps()}>
       <path d="M3 12h4l2 8 4-16 2 8h6" strokeLinecap="round" strokeLinejoin="round" />
+    </svg>
+  );
+}
+function LeaderboardIcon() {
+  return (
+    <svg {...iconProps()}>
+      <path d="M8 20h8M10 20v-6M14 20v-9M6 14H4a1 1 0 0 1-1-1V9a1 1 0 0 1 1-1h2M18 11h2a1 1 0 0 0 1-1V7a1 1 0 0 0-1-1h-2" strokeLinecap="round" strokeLinejoin="round" />
+      <rect x="9" y="3" width="6" height="8" rx="1" />
     </svg>
   );
 }
@@ -92,6 +252,14 @@ function CompassIcon() {
     <svg {...iconProps()}>
       <circle cx="12" cy="12" r="10" />
       <polygon points="16.24 7.76 14.12 14.12 7.76 16.24 9.88 9.88 16.24 7.76" />
+    </svg>
+  );
+}
+function WhatsAppIcon() {
+  return (
+    <svg {...iconProps()}>
+      <path d="M20 12a8 8 0 1 1-14.5-4.6L4 20l4.8-1.4A8 8 0 0 1 20 12Z" strokeLinejoin="round" />
+      <path d="M9 10.5c.3 2 2.4 4 4.5 4.3" strokeLinecap="round" />
     </svg>
   );
 }

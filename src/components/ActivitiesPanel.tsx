@@ -29,8 +29,7 @@ export default function ActivitiesPanel() {
 
   return (
     <div className="rounded-2xl border border-card-border bg-card p-5">
-      <h2 className="text-sm font-medium">Recent Activities</h2>
-      <ul className="mt-3 space-y-2">
+      <ul className="space-y-2">
         {activities.map((a, i) => (
           <li key={i} className="flex items-center justify-between gap-3 rounded-lg bg-background px-3 py-2 text-sm">
             <span>{a.text}</span>

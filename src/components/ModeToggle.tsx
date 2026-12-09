@@ -11,7 +11,7 @@ export default function ModeToggle({ mode, onChange }: { mode: Mode; onChange: (
           onClick={() => onChange(m)}
           className={`rounded-full px-4 py-1.5 capitalize transition-colors ${
             mode === m
-              ? "bg-gradient-to-br from-accent-blue to-accent-violet text-white"
+              ? "bg-dark-sage text-white"
               : "text-muted hover:text-foreground"
           }`}
         >

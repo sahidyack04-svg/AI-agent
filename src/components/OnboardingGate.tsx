@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { INTEREST_CATALOG } from "@/lib/discoverySources";
 
 export default function OnboardingGate({
@@ -19,25 +19,37 @@ export default function OnboardingGate({
     conversationId: number;
     greeting: string;
   } | null>(null);
+  // State-based `submitting` alone can't stop a rapid double-click/double-submit:
+  // two click events can both read the pre-update `submitting === false` closure
+  // before React re-renders the disabled button. This ref is set synchronously,
+  // so the second call sees it immediately regardless of render timing.
+  const submittingRef = useRef(false);
 
   async function submitName(e: React.FormEvent) {
     e.preventDefault();
-    if (!name.trim() || submitting) return;
+    const trimmed = name.trim();
+    if (!trimmed || submittingRef.current) return;
+    if (trimmed.length > 60) {
+      setError("Name must be 60 characters or fewer.");
+      return;
+    }
+    submittingRef.current = true;
     setSubmitting(true);
     setError(null);
     try {
       const res = await fetch("/api/onboarding", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ userName: name.trim() }),
+        body: JSON.stringify({ userName: trimmed }),
       });
-      if (!res.ok) throw new Error("Couldn't save your name. Try again.");
-      const data = await res.json();
-      setPendingResult({ userName: name.trim(), conversationId: data.conversationId, greeting: data.message.content });
+      const data = await res.json().catch(() => null);
+      if (!res.ok) throw new Error(data?.error || "Couldn't save your name. Try again.");
+      setPendingResult({ userName: trimmed, conversationId: data.conversationId, greeting: data.message.content });
       setStep("interests");
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Something went wrong");
+      setError(err instanceof Error ? err.message : "Something went wrong. Please try again.");
     } finally {
+      submittingRef.current = false;
       setSubmitting(false);
     }
   }
@@ -57,6 +69,10 @@ export default function OnboardingGate({
     setCustomInterest("");
   }
 
+  // Onboarding ends here — straight to the dashboard. Education level, "what
+  // do you want help with," and every other preference is collected later,
+  // on demand, through Settings (About you / Personalisation) rather than
+  // forcing a new account through more screens before they see AIRA at all.
   async function finishInterests() {
     setSubmitting(true);
     try {
@@ -70,6 +86,7 @@ export default function OnboardingGate({
         ),
       );
     } finally {
+      setSubmitting(false);
       if (pendingResult) onComplete(pendingResult);
     }
   }
@@ -87,13 +104,14 @@ export default function OnboardingGate({
             value={name}
             onChange={(e) => setName(e.target.value)}
             placeholder="Your name"
-            className="w-full rounded-lg border border-card-border bg-background px-3 py-2 text-center text-sm outline-none focus:ring-2 focus:ring-accent-blue"
+            maxLength={60}
+            className="w-full rounded-lg border border-card-border bg-background px-3 py-2 text-center text-sm outline-none focus:ring-2 focus:ring-accent-sage"
           />
           {error && <p className="text-xs text-red-500">{error}</p>}
           <button
             type="submit"
             disabled={!name.trim() || submitting}
-            className="w-full rounded-lg bg-gradient-to-br from-accent-blue to-accent-violet px-4 py-2 text-sm font-medium text-white disabled:opacity-50"
+            className="w-full rounded-lg bg-gradient-to-br from-accent-sage to-accent-lavender px-4 py-2 text-sm font-medium text-white disabled:opacity-50"
           >
             {submitting ? "Saving…" : "Continue"}
           </button>
@@ -102,7 +120,7 @@ export default function OnboardingGate({
     );
   }
 
-  return (
+  if (step === "interests") return (
     <div className="flex min-h-[70vh] flex-1 items-center justify-center">
       <div className="w-full max-w-lg space-y-4 rounded-2xl border border-card-border bg-card p-6">
         <div className="text-center">
@@ -120,7 +138,7 @@ export default function OnboardingGate({
               onClick={() => toggleInterest(label)}
               className={`rounded-lg border px-2 py-1.5 text-left text-xs transition-colors ${
                 interests.has(label)
-                  ? "border-accent-blue bg-gradient-to-br from-accent-blue to-accent-violet text-white"
+                  ? "border-accent-sage bg-gradient-to-br from-accent-sage to-accent-lavender text-white"
                   : "border-card-border text-muted hover:text-foreground"
               }`}
             >
@@ -163,9 +181,9 @@ export default function OnboardingGate({
           <button
             onClick={finishInterests}
             disabled={submitting}
-            className="rounded-lg bg-gradient-to-br from-accent-blue to-accent-violet px-4 py-1.5 text-sm font-medium text-white disabled:opacity-50"
+            className="rounded-lg bg-gradient-to-br from-accent-sage to-accent-lavender px-4 py-1.5 text-sm font-medium text-white disabled:opacity-50"
           >
-            {submitting ? "Saving…" : "Continue"}
+            {submitting ? "Saving…" : "Finish"}
           </button>
         </div>
       </div>

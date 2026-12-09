@@ -1,5 +1,5 @@
 datasource db {
-  provider = "sqlite"
+  provider = "postgresql"
 }
 
 generator client {
@@ -8,6 +8,8 @@ generator client {
 
 model Conversation {
   id        Int                   @id @default(autoincrement())
+  userId    String
+  user      User                  @relation(fields: [userId], references: [id], onDelete: Cascade)
   title     String                @default("New chat")
   createdAt DateTime              @default(now())
   updatedAt DateTime              @updatedAt
@@ -16,6 +18,8 @@ model Conversation {
 
 model ConversationMessage {
   id             Int           @id @default(autoincrement())
+  userId         String
+  user           User          @relation(fields: [userId], references: [id], onDelete: Cascade)
   conversationId Int?
   conversation   Conversation? @relation(fields: [conversationId], references: [id], onDelete: Cascade)
   role           String // "user" | "assistant"
@@ -25,72 +29,297 @@ model ConversationMessage {
 }
 
 model Attachment {
-  id            Int                  @id @default(autoincrement())
+  id            Int                 @id @default(autoincrement())
+  userId        String
+  user          User                @relation(fields: [userId], references: [id], onDelete: Cascade)
   messageId     Int
-  message       ConversationMessage  @relation(fields: [messageId], references: [id], onDelete: Cascade)
+  message       ConversationMessage @relation(fields: [messageId], references: [id], onDelete: Cascade)
   fileName      String
   mimeType      String
   sizeBytes     Int
   extractedText String?
   dataBase64    String?
   parseError    String?
-  createdAt     DateTime             @default(now())
+  createdAt     DateTime            @default(now())
 }
 
 model MemoryEntry {
-  id        Int      @id @default(autoincrement())
-  label     String
-  content   String
-  pinned    Boolean  @default(false)
-  createdAt DateTime @default(now())
-  updatedAt DateTime @updatedAt
+  id         Int      @id @default(autoincrement())
+  userId     String
+  user       User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  label      String
+  content    String
+  pinned     Boolean  @default(false)
+  category   String   @default("other") // "preference" | "goal" | "project" | "instruction" | "context" | "plan" | "other"
+  source     String   @default("user_explicit") // "user_explicit" | "ai_inferred"
+  confidence Float? // 0..1, only meaningful for source: "ai_inferred"
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
 }
 
 model Subject {
-  id       Int       @id @default(autoincrement())
-  name     String    @unique
-  chapters Chapter[]
-  scores   TestScore[]
+  id        Int              @id @default(autoincrement())
+  userId    String
+  user      User             @relation(fields: [userId], references: [id], onDelete: Cascade)
+  name      String
+  chapters  Chapter[]
+  scores    TestScore[]
   timetable TimetableEntry[]
-  goals    StudyGoal[]
+  goals     StudyGoal[]
+
+  difficulty        String? // "easy" | "moderate" | "difficult" (self-rated)
+  priorityToImprove Boolean @default(false)
+  targetScore       Float?
+  targetGrade       String?
+  confirmed         Boolean @default(true) // false for syllabus-extracted subjects pending student confirmation
+
+  code                String?
+  subjectType         String?
+  textbook            String?
+  teacherName         String?
+  examStructureType   String?
+  examMaxMarks        Float?
+  examWrittenMarks    Float?
+  examPracticalMarks  Float?
+  examInternalMarks   Float?
+  examMcqMarks        Float?
+  examTheoryMarks     Float?
+  examDurationMinutes Int?
+  examDate            DateTime?
+
+  assessments    Assessment[]
+  studyPlanItems StudyPlanItem[]
+  mistakes       Mistake[]
+
+  @@unique([userId, name])
 }
 
 model Chapter {
-  id         Int       @id @default(autoincrement())
-  subjectId  Int
-  subject    Subject   @relation(fields: [subjectId], references: [id])
-  name       String
-  status     String    @default("pending") // "pending" | "completed" | "revising"
-  order      Int       @default(0)
-  logs       StudyLog[]
-  scores     TestScore[]
+  id        Int         @id @default(autoincrement())
+  userId    String
+  user      User        @relation(fields: [userId], references: [id], onDelete: Cascade)
+  subjectId Int
+  subject   Subject     @relation(fields: [subjectId], references: [id])
+  name      String
+  status    String      @default("pending") // "pending" | "studying" | "completed" | "revising"
+  order     Int         @default(0)
+  logs      StudyLog[]
+  scores    TestScore[]
+  topics    Topic[]
+
+  unit              String?
+  learningObjective String?
+
+  number                Int?
+  estimatedStudyMinutes Int?
+  textbookReference     String?
+  termId                Int?
+  term                  Term?   @relation(fields: [termId], references: [id])
+
+  assessments         Assessment[]
+  assessmentQuestions AssessmentQuestion[]
+  studyPlanItems      StudyPlanItem[]
 
   @@unique([subjectId, name])
 }
 
+model Term {
+  id               Int       @id @default(autoincrement())
+  userId           String
+  user             User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  name             String
+  startDate        DateTime?
+  endDate          DateTime?
+  examDate         DateTime?
+  syllabusCoverage String?
+  status           String    @default("upcoming") // "upcoming" | "current" | "completed"
+  order            Int       @default(0)
+  chapters         Chapter[]
+
+  @@unique([userId, name])
+}
+
+model Topic {
+  id                Int     @id @default(autoincrement())
+  userId            String
+  user              User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+  chapterId         Int
+  chapter           Chapter @relation(fields: [chapterId], references: [id])
+  name              String
+  order             Int     @default(0)
+  learningObjective String?
+  status            String  @default("pending") // "pending" | "completed" | "revising"
+
+  assessments         Assessment[]
+  assessmentQuestions AssessmentQuestion[]
+  studyPlanItems      StudyPlanItem[]
+  mistakes            Mistake[]
+
+  @@unique([chapterId, name])
+}
+
+model StudyPlanItem {
+  id                  Int       @id @default(autoincrement())
+  userId              String
+  user                User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  subjectId           Int
+  subject             Subject   @relation(fields: [subjectId], references: [id])
+  chapterId           Int?
+  chapter             Chapter?  @relation(fields: [chapterId], references: [id])
+  topicId             Int?
+  topic               Topic?    @relation(fields: [topicId], references: [id])
+  learningObjective   String?
+  recommendedActivity String
+  estimatedMinutes    Int
+  priority            String // "high" | "medium" | "low"
+  scheduledDate       DateTime
+  status              String    @default("pending") // "pending" | "completed" | "skipped"
+  generatedAt         DateTime  @default(now())
+  completedAt         DateTime?
+  manuallyEdited      Boolean   @default(false) // true once rescheduled/edited — regeneration never overwrites these
+
+  // Links this revision item into a Phase 2 Goal (e.g. "Finish chemistry
+  // syllabus") so the goal's completion % reflects real revision progress
+  // too, not just DailyTask — bridges the two systems instead of duplicating.
+  goalId      Int?
+  goal        Goal?      @relation(fields: [goalId], references: [id])
+  milestoneId Int?
+  milestone   Milestone? @relation(fields: [milestoneId], references: [id])
+}
+
+model Assessment {
+  id           Int                  @id @default(autoincrement())
+  userId       String
+  user         User                 @relation(fields: [userId], references: [id], onDelete: Cascade)
+  kind         String               @default("diagnostic") // "diagnostic" | "practice"
+  subjectId    Int
+  subject      Subject              @relation(fields: [subjectId], references: [id])
+  chapterId    Int?
+  chapter      Chapter?             @relation(fields: [chapterId], references: [id])
+  topicId      Int?
+  topic        Topic?               @relation(fields: [topicId], references: [id])
+  difficulty   String? // "basic" | "application" | "exam" | "mixed"
+  status       String               @default("in_progress") // "in_progress" | "completed" | "abandoned"
+  scorePercent Float?
+  createdAt    DateTime             @default(now())
+  completedAt  DateTime?
+  questions    AssessmentQuestion[]
+}
+
+model AssessmentQuestion {
+  id            Int        @id @default(autoincrement())
+  userId        String
+  user          User       @relation(fields: [userId], references: [id], onDelete: Cascade)
+  assessmentId  Int
+  assessment    Assessment @relation(fields: [assessmentId], references: [id], onDelete: Cascade)
+  chapterId     Int?
+  chapter       Chapter?   @relation(fields: [chapterId], references: [id])
+  topicId       Int?
+  topic         Topic?     @relation(fields: [topicId], references: [id])
+  type          String // "mcq" | "short_answer" | "structured" | "calculation" | "application" | "diagram_label"
+  prompt        String
+  options       String? // JSON string array, MCQ only
+  diagramSpec   String? // JSON: deterministic, code-rendered diagram description (never an AI-generated image) — see src/lib/diagram.ts
+  correctAnswer String?
+  maxScore      Float      @default(1)
+  order         Int        @default(0)
+  studentAnswer String?
+  isCorrect     Boolean?
+  scoreAwarded  Float?
+  feedback      String?
+  answeredAt    DateTime?
+  createdAt     DateTime   @default(now())
+
+  verified         Boolean? // null = not applicable (non-calculation type) | true/false = calculation verification outcome
+  verificationNote String?
+
+  mistake Mistake?
+}
+
+// Auto-recorded when a submitted answer is marked incorrect — one row per
+// AssessmentQuestion (never a duplicate for the same wrong answer; re-marking
+// the same question updates this row instead of creating a second one).
+
+model Mistake {
+  id             Int                @id @default(autoincrement())
+  userId         String
+  user           User               @relation(fields: [userId], references: [id], onDelete: Cascade)
+  questionId     Int                @unique
+  question       AssessmentQuestion @relation(fields: [questionId], references: [id], onDelete: Cascade)
+  subjectId      Int
+  subject        Subject            @relation(fields: [subjectId], references: [id])
+  topicId        Int?
+  topic          Topic?             @relation(fields: [topicId], references: [id])
+  studentAnswer  String
+  expectedAnswer String?
+  category       String // "conceptual" | "calculation" | "formula" | "missing_keywords" | "misreading" | "incomplete" | "unit_error" | "other"
+  explanation    String? // AI-generated feedback from the grading pass, never user-edited
+  notes          String? // the student's own editable notes — separate from the AI explanation above
+  reviewStatus   String             @default("unresolved") // "unresolved" | "resolved" — resolved means evidence (a correct retry), never just "looked at it"
+  reviewed       Boolean            @default(false) // the student has looked at this mistake — independent of whether it's actually been resolved yet
+  occurrences    Int                @default(1) // how many times this exact question has been answered wrong — incremented on each re-wrong attempt, never reset
+  resolvedAt     DateTime?
+  createdAt      DateTime           @default(now())
+  updatedAt      DateTime           @updatedAt
+}
+
 model StudyLog {
-  id         Int      @id @default(autoincrement())
-  chapterId  Int
-  chapter    Chapter  @relation(fields: [chapterId], references: [id])
-  date       DateTime @default(now())
-  minutes    Int?
-  notes      String?
+  id        Int      @id @default(autoincrement())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  chapterId Int
+  chapter   Chapter  @relation(fields: [chapterId], references: [id])
+  date      DateTime @default(now())
+  minutes   Int?
+  notes     String?
 }
 
 model TestScore {
-  id         Int      @id @default(autoincrement())
-  subjectId  Int
-  subject    Subject  @relation(fields: [subjectId], references: [id])
-  chapterId  Int?
-  chapter    Chapter? @relation(fields: [chapterId], references: [id])
-  score      Float
-  maxScore   Float
-  label      String?
-  date       DateTime @default(now())
+  id        Int      @id @default(autoincrement())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  subjectId Int
+  subject   Subject  @relation(fields: [subjectId], references: [id])
+  chapterId Int?
+  chapter   Chapter? @relation(fields: [chapterId], references: [id])
+  score     Float
+  maxScore  Float
+  label     String?
+  date      DateTime @default(now())
+
+  examType String? // "unit_test" | "monthly" | "term" | "midterm" | "final" | "other"
+  source   String  @default("manual") // "manual" | "upload"
+  verified Boolean @default(true)
+}
+
+model SyllabusUpload {
+  id            Int       @id @default(autoincrement())
+  userId        String
+  user          User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  fileName      String
+  mimeType      String
+  extractedText String?
+  status        String    @default("needs_review") // "needs_review" | "applied" | "failed"
+  parseNotes    String?
+  createdAt     DateTime  @default(now())
+  appliedAt     DateTime?
+}
+
+model PendingResultExtraction {
+  id               Int      @id @default(autoincrement())
+  userId           String
+  user             User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  fileName         String
+  rawExtractedText String?
+  parsedJson       String // JSON array of candidate {subject, maxScore, score, examType?, date?, chapterOrTopic?}
+  status           String   @default("pending_review") // "pending_review" | "applied" | "discarded"
+  createdAt        DateTime @default(now())
 }
 
 model TimetableEntry {
-  id        Int     @id @default(autoincrement())
+  id        Int      @id @default(autoincrement())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
   dayOfWeek Int // 0 = Sunday .. 6 = Saturday
   startTime String // "HH:mm"
   endTime   String // "HH:mm"
@@ -100,24 +329,36 @@ model TimetableEntry {
 }
 
 model Reminder {
-  id            Int       @id @default(autoincrement())
-  text          String
-  dueAt         DateTime
-  done          Boolean   @default(false) // legacy flag, kept for the existing app-only reminder UI
+  id     Int      @id @default(autoincrement())
+  userId String
+  user   User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  text   String
+  dueAt  DateTime
+  done   Boolean  @default(false) // legacy flag, kept for the existing app-only reminder UI
 
-  channel       String    @default("app") // "app" | "whatsapp"
-  repeat        String    @default("once") // "once" | "daily" | "weekly"
-  status        String    @default("scheduled") // "pending_confirmation" | "scheduled" | "sent" | "failed" | "cancelled"
-  retryCount    Int       @default(0)
-  lastAttemptAt DateTime?
-  lastError     String?
-  whatsappMsgId String?
-  isDiscoveryDigest Boolean @default(false)
-  createdAt     DateTime  @default(now())
+  channel           String    @default("app") // "app" | "whatsapp"
+  repeat            String    @default("once") // "once" | "daily" | "weekly"
+  status            String    @default("scheduled") // "pending_confirmation" | "scheduled" | "sending" | "sent" | "failed" | "cancelled"
+  retryCount        Int       @default(0)
+  lastAttemptAt     DateTime?
+  lastError         String?
+  whatsappMsgId     String?
+  // Meta's real delivery pipeline status, set by the /api/whatsapp/webhook callback —
+  // distinct from `status` above, which only tracks AIRA's own send workflow.
+  deliveryStatus    String? // "submitted" | "delivered" | "read" | "failed" | null (no callback yet)
+  deliveryError     String?
+  deliveredAt       DateTime?
+  readAt            DateTime?
+  isDiscoveryDigest Boolean   @default(false)
+  isEveningCheckIn  Boolean   @default(false)
+  category          String? // "study" | "timetable" | "assignment" | "exam" | "revision" | null (custom/unspecified)
+  createdAt         DateTime  @default(now())
 }
 
 model StudyGoal {
   id          Int       @id @default(autoincrement())
+  userId      String
+  user        User      @relation(fields: [userId], references: [id], onDelete: Cascade)
   subjectId   Int?
   subject     Subject?  @relation(fields: [subjectId], references: [id])
   description String
@@ -125,44 +366,466 @@ model StudyGoal {
   done        Boolean   @default(false)
 }
 
+// Free-form personal daily planning — distinct from StudyPlanItem (which is
+// rule-generated from the syllabus/weakness data). These are the user's own
+// natural-language tasks for "Today's Focus" on the dashboard.
+
+model DailyTask {
+  id               Int       @id @default(autoincrement())
+  userId           String
+  user             User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  date             DateTime // local-midnight-normalized date this task belongs to
+  title            String
+  description      String?
+  category         String    @default("other") // "study" | "assignment" | "reading" | "personal" | "other"
+  priority         String    @default("medium") // "high" | "medium" | "low"
+  dueTime          String? // "HH:mm"
+  estimatedMinutes Int?
+  status           String    @default("todo") // "todo" | "in_progress" | "completed" | "postponed"
+  order            Int       @default(0)
+  source           String    @default("manual") // "manual" | "carried_forward"
+  carriedFromDate  DateTime?
+  completedAt      DateTime?
+  createdAt        DateTime  @default(now())
+  updatedAt        DateTime  @updatedAt
+
+  goalId      Int?
+  goal        Goal?      @relation(fields: [goalId], references: [id])
+  milestoneId Int?
+  milestone   Milestone? @relation(fields: [milestoneId], references: [id])
+
+  // Self-relation: this task can't be considered done/startable until the
+  // task it depends on is completed. Nullable — most tasks have no dependency.
+  dependsOnTaskId Int?
+  dependsOnTask   DailyTask?  @relation("TaskDependency", fields: [dependsOnTaskId], references: [id])
+  blockedTasks    DailyTask[] @relation("TaskDependency")
+}
+
+model Goal {
+  id          Int       @id @default(autoincrement())
+  userId      String
+  user        User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  title       String
+  description String?
+  category    String    @default("other") // "academic" | "skill" | "project" | "personal" | "other"
+  startDate   DateTime  @default(now())
+  targetDate  DateTime?
+  priority    String    @default("medium") // "high" | "medium" | "low"
+  status      String    @default("active") // "active" | "completed" | "abandoned"
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+
+  milestones     Milestone[]
+  tasks          DailyTask[]
+  studyPlanItems StudyPlanItem[]
+}
+
+model Milestone {
+  id          Int       @id @default(autoincrement())
+  userId      String
+  user        User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  goalId      Int
+  goal        Goal      @relation(fields: [goalId], references: [id], onDelete: Cascade)
+  title       String
+  description String?
+  targetDate  DateTime?
+  status      String    @default("pending") // "pending" | "completed"
+  order       Int       @default(0)
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+
+  tasks          DailyTask[]
+  studyPlanItems StudyPlanItem[]
+}
+
+model Book {
+  id                 Int              @id @default(autoincrement())
+  userId             String
+  user               User             @relation(fields: [userId], references: [id], onDelete: Cascade)
+  title              String
+  author             String?
+  status             String           @default("reading") // "reading" | "completed" | "paused"
+  totalPages         Int?
+  currentPage        Int              @default(0)
+  dailyTargetMinutes Int?
+  startedAt          DateTime         @default(now())
+  completedAt        DateTime?
+  createdAt          DateTime         @default(now())
+  sessions           ReadingSession[]
+}
+
+model ReadingSession {
+  id        Int      @id @default(autoincrement())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  bookId    Int
+  book      Book     @relation(fields: [bookId], references: [id], onDelete: Cascade)
+  date      DateTime // local-midnight-normalized date of the session
+  minutes   Int
+  pagesRead Int?
+  createdAt DateTime @default(now())
+}
+
 model Settings {
-  id               Int      @id @default(1)
-  userName         String?
-  voiceEnabled     Boolean  @default(true)
-  autoGreeting     Boolean  @default(true)
-  preferredVoice   String?
-  speechRate       Float    @default(1)
-  speechVolume     Float    @default(1)
-  speechLang       String   @default("en-US")
-  theme            String   @default("system") // "system" | "light" | "dark"
-  galaxyIntensity  String   @default("medium") // "off" | "low" | "medium" | "high"
-  latitude         Float?
-  longitude        Float?
-  locationLabel    String?
-  whatsappDiscoverySummary Boolean @default(false)
-  discoverySummaryTime     String  @default("08:00") // "HH:mm"
+  id                        Int      @id @default(autoincrement())
+  userId                    String   @unique
+  user                      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  userName                  String?
+  voiceEnabled              Boolean  @default(true)
+  autoGreeting              Boolean  @default(true)
+  preferredVoice            String?
+  speechRate                Float    @default(1)
+  speechVolume              Float    @default(1)
+  speechLang                String   @default("en-US")
+  theme                     String   @default("system") // "system" | "light" | "dark"
+  galaxyIntensity           String   @default("medium") // "off" | "low" | "medium" | "high"
+  latitude                  Float?
+  longitude                 Float?
+  locationLabel             String?
+  whatsappDiscoverySummary  Boolean  @default(false)
+  discoverySummaryTime      String   @default("08:00") // "HH:mm"
+  enabledReminderCategories String   @default("") // comma-separated: study,timetable,assignment,exam,revision
+  celebrationsEnabled       Boolean  @default(true) // reading-completion celebration animation
+  planningSkippedDate       String? // "YYYY-MM-DD" (local) — set when the user skips that day's planning prompt
+  eveningCheckInEnabled     Boolean  @default(true)
+  eveningCheckInTime        String   @default("19:00") // "HH:mm", local
+  eveningCheckInDoneDate    String? // "YYYY-MM-DD" (local) — set once that day's check-in is completed
+  eveningCheckInSkippedDate String? // "YYYY-MM-DD" (local) — set if explicitly skipped that day
+  updatedAt                 DateTime @updatedAt
+
+  grade                  String?
+  curriculum             String?
+  examSystem             String?
+  academicYear           String?
+  targetExam             String?
+  academicOnboardingStep String? // "education" | "syllabus" | "subjects" | "goals" | null (done)
+  academicOnboarded      Boolean @default(false)
+
+  schoolName              String?
+  schoolLocation          String?
+  schoolWebsite           String?
+  schoolCalendarNotes     String?
+  schoolWorkingDays       String?
+  schoolExamScheduleNotes String?
+  mediumOfInstruction     String?
+  classSection            String?
+
+  // What AIRA should help with + optional context, collected at onboarding.
+  helpWith    String? // free text, e.g. "studying for exams", "managing projects"
+  userContext String? // "student" | "professional" | "personal" | "other"
+
+  // Phase 5 personalisation — user-controlled defaults for how AIRA responds.
+  // Always subordinate to the user's explicit instruction for a given message;
+  // see buildSystemPrompt in src/lib/systemPrompt.ts.
+  preferredLanguage  String? // e.g. "en" | "ta" | "auto" (null = infer from speechLang)
+  explanationStyle   String? // "simple" | "detailed" | "balanced"
+  responseLength     String? // "short" | "medium" | "long"
+  learningPreference String? // free text, e.g. "examples first", "visual", "step-by-step"
+  currentPriorities  String? // free text, e.g. "board exams in March", "learning Python"
+
+  // Phase 7 — guest quick-start accounts. The guest's real auth identity
+  // (email/password on the User/Account rows) is a server-generated random
+  // value never shown to or chosen by the person; this flag just lets the UI
+  // disclose "this is a guest profile tied to this browser" and could later
+  // gate an account-linking/upgrade flow. Never affects auth or isolation —
+  // every query is still scoped by userId exactly like a registered account.
+  isGuest Boolean @default(false)
+
+  // Phase 8 — streaks/leaderboard. IANA timezone (e.g. "Asia/Kolkata"),
+  // optional — see userDateKey in src/lib/dateKey.ts. Null means streak days
+  // are computed from server-local time, same as every other "today" in
+  // this app, until the person sets a real timezone.
+  timezone String?
+
+  // Opt-in, not opt-out — a new member's activity never appears on the
+  // shared leaderboard until they explicitly choose to. Their personal
+  // streak/dashboard works identically either way.
+  leaderboardOptIn Boolean @default(false)
+
+  // Phase 9 — real-time speech-to-speech Voice Mode (Gemini Live). Opt-in,
+  // default false: unlike every other flag above, this gates a materially
+  // different (and not fully quota-confirmed) cost/latency profile from
+  // ordinary text chat, so it is never silently turned on for an existing
+  // user. speechRate/speechVolume above do NOT apply to this mode — the
+  // Gemini Live API has no equivalent control — see
+  // src/components/RealtimeVoiceMode.tsx.
+  realtimeVoiceEnabled Boolean @default(false)
+
+  // Phase 10 — WhatsApp full auto-reply agent. Opt-in, default false, same
+  // rule as every other new-capability flag above: never silently turned on.
+  // Only meaningful on the one User whose id matches WHATSAPP_OWNER_USER_ID
+  // (see src/lib/whatsappOwner.ts) — the WhatsApp Business Platform ties to a
+  // single connected phone number, not one per app user, so exactly one AIRA
+  // account can ever be "the account owner" for this feature.
+  whatsappAutoReplyEnabled Boolean @default(false)
+}
+
+// Phase 10 — contacts explicitly approved by the WhatsApp account owner
+// (userId here is always the owner's id, never the contact's) to receive
+// fully automatic AI replies. An unknown/unapproved phoneNumber must never
+// receive an auto-reply — see src/lib/whatsappInbound.ts.
+model WhatsAppContact {
+  id               Int      @id @default(autoincrement())
+  userId           String
+  user             User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  phoneNumber      String // E.164, the contact's wa_id
+  displayName      String?
+  approved         Boolean  @default(false)
+  autoReplyEnabled Boolean  @default(true)
+  createdAt        DateTime @default(now())
   updatedAt        DateTime @updatedAt
+
+  inboundMessages  WhatsAppInboundMessage[]
+  outboundMessages WhatsAppOutboundMessage[]
+
+  @@unique([userId, phoneNumber])
+}
+
+// One row per inbound webhook delivery, keyed by Meta's own message id
+// (wamid) — the real idempotency guarantee for "process each webhook
+// message ID only once," a DB constraint rather than app logic that could
+// drift (same pattern as LeaderboardEvent's sourceType+sourceId unique).
+model WhatsAppInboundMessage {
+  id                Int              @id @default(autoincrement())
+  userId            String
+  user              User             @relation(fields: [userId], references: [id], onDelete: Cascade)
+  contactId         Int?
+  contact           WhatsAppContact? @relation(fields: [contactId], references: [id])
+  contactPhone      String
+  waMessageId       String           @unique
+  body              String
+  languageDetected  String? // "ta" | "en" | "mixed" | null (undetected)
+  status            String           @default("received") // "received" | "replied" | "escalated" | "unapproved" | "paused" | "error"
+  statusNote        String?
+  createdAt         DateTime         @default(now())
+
+  outboundMessage WhatsAppOutboundMessage?
+}
+
+// One row per auto-reply attempt. inboundMessageId is unique WHEN NOT NULL
+// (Postgres allows multiple NULLs under a unique index) — the idempotency
+// guarantee that a retried webhook delivery for the same inbound message can
+// never cause a second reply to actually be sent.
+model WhatsAppOutboundMessage {
+  id               Int                     @id @default(autoincrement())
+  userId           String
+  user             User                    @relation(fields: [userId], references: [id], onDelete: Cascade)
+  contactId        Int?
+  contact          WhatsAppContact?        @relation(fields: [contactId], references: [id])
+  contactPhone     String
+  inboundMessageId Int?                    @unique
+  inboundMessage   WhatsAppInboundMessage? @relation(fields: [inboundMessageId], references: [id])
+  body             String
+  waMessageId      String?
+  status           String                  @default("pending") // "pending" | "sent" | "failed" | "skipped"
+  error            String?
+  sentAt           DateTime?
+  createdAt        DateTime                @default(now())
+}
+
+// Counts successful auto-reply sends per calendar month, for the free-tier
+// (1,000 service messages per phone number per month, per Meta's current
+// pricing) usage meter on the dashboard — never used to silently enable
+// paid sends; see src/lib/whatsappInbound.ts.
+model WhatsAppUsageCounter {
+  id       Int    @id @default(autoincrement())
+  userId   String
+  user     User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+  yearMonth String // "YYYY-MM"
+  count    Int    @default(0)
+
+  @@unique([userId, yearMonth])
+}
+
+// One row per LOCAL CALENDAR DAY per user that had at least one qualifying
+// activity — never more than one, enforced by the unique constraint below
+// (an upsert-style "create if missing" on each qualifying event), which is
+// what makes "no more than one streak day per calendar day" a database
+// guarantee rather than application logic that could drift. Current/longest
+// streak are computed on read from this immutable history (see
+// src/lib/streaks.ts) — never stored as a separately-mutated counter, so
+// "never reset the longest streak" holds by construction: past rows are
+// never deleted or rewritten.
+model DailyActivity {
+  id        Int      @id @default(autoincrement())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  dateKey   String // "YYYY-MM-DD" in the user's timezone (userDateKey) at the moment of the FIRST qualifying activity that day
+  source    String // "task" | "study_log" | "milestone" | "assessment" — which kind of activity first qualified this day, for the activity-history display only; never used for streak math
+  createdAt DateTime @default(now())
+
+  @@unique([userId, dateKey])
+}
+
+// One row per POINT-AWARDING EVENT (not per day — a person can complete
+// several tasks in one day and earn points for each). The unique constraint
+// on (sourceType, sourceId) is the actual anti-duplicate-award guarantee:
+// the exact same completed Task/StudyLog/Milestone/Assessment row can only
+// ever create one LeaderboardEvent, even if the completion route is called
+// again (retry, re-sync, or a status flapping back and forth) — this is a
+// database constraint, not something a route has to remember to check.
+// Never created from a client-supplied point value or kind; see
+// src/lib/leaderboard.ts for the one place points are decided.
+model LeaderboardEvent {
+  id         Int      @id @default(autoincrement())
+  userId     String
+  user       User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  kind       String // "task_completed" | "study_session" | "learning_activity" | "goal_completed"
+  points     Int
+  sourceType String // "DailyTask" | "StudyLog" | "Milestone" | "Assessment"
+  sourceId   Int
+  dateKey    String // "YYYY-MM-DD" in the user's timezone — for weekly/monthly aggregation
+  createdAt  DateTime @default(now())
+
+  @@unique([sourceType, sourceId])
+}
+
+// One row per chat/voice model request — the data behind the Model
+// Performance Dashboard (Settings). Scoped by userId so the dashboard can
+// show a member only THEIR OWN request history; "which models are
+// configured" and "is Ollama reachable right now" are computed live from
+// src/lib/modelRouter.ts, not stored here, since those are system facts,
+// not user data. Never stores prompt/response content — only the
+// provider/model/timing/outcome metadata needed for diagnostics.
+model ModelRequestLog {
+  id          Int      @id @default(autoincrement())
+  userId      String
+  user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  provider    String // "gemini" | "ollama"
+  model       String // e.g. "gemini-3.5-flash-lite", "llama3.2:3b"
+  taskType    String // "chat" | "voice" | "vision"
+  success     Boolean
+  fellBack    Boolean  @default(false) // true if a configured fallback model served this request instead of the primary
+  errorCategory String? // "quota" | "network" | "timeout" | "safety" | "other" — null when success is true
+  latencyMs   Int
+  createdAt   DateTime @default(now())
 }
 
 model Interest {
   id        Int      @id @default(autoincrement())
-  label     String   @unique
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  label     String
   isCustom  Boolean  @default(false)
   createdAt DateTime @default(now())
+
+  @@unique([userId, label])
 }
 
 model DiscoveryItem {
-  id            Int      @id @default(autoincrement())
+  id            Int       @id @default(autoincrement())
+  userId        String
+  user          User      @relation(fields: [userId], references: [id], onDelete: Cascade)
   interestLabel String
   title         String
   source        String
-  url           String   @unique
+  url           String
   description   String?
   imageUrl      String?
   category      String?
   publishedAt   DateTime?
-  fetchedAt     DateTime @default(now())
-  saved         Boolean  @default(false)
-  dismissed     Boolean  @default(false)
-  notInterested Boolean  @default(false)
+  fetchedAt     DateTime  @default(now())
+  saved         Boolean   @default(false)
+  dismissed     Boolean   @default(false)
+  notInterested Boolean   @default(false)
+
+  @@unique([userId, url])
+}
+
+model User {
+  id            String    @id
+  name          String
+  email         String
+  emailVerified Boolean   @default(false)
+  image         String?
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+  sessions      Session[]
+  accounts      Account[]
+
+  conversations            Conversation[]
+  conversationMessages     ConversationMessage[]
+  attachments              Attachment[]
+  memoryEntries            MemoryEntry[]
+  subjects                 Subject[]
+  chapters                 Chapter[]
+  terms                    Term[]
+  topics                   Topic[]
+  studyPlanItems           StudyPlanItem[]
+  assessments              Assessment[]
+  assessmentQuestions      AssessmentQuestion[]
+  mistakes                 Mistake[]
+  studyLogs                StudyLog[]
+  testScores               TestScore[]
+  syllabusUploads          SyllabusUpload[]
+  pendingResultExtractions PendingResultExtraction[]
+  timetableEntries         TimetableEntry[]
+  reminders                Reminder[]
+  studyGoals               StudyGoal[]
+  dailyTasks               DailyTask[]
+  goals                    Goal[]
+  milestones               Milestone[]
+  books                    Book[]
+  readingSessions          ReadingSession[]
+  settings                 Settings?
+  interests                Interest[]
+  discoveryItems           DiscoveryItem[]
+  dailyActivities          DailyActivity[]
+  leaderboardEvents        LeaderboardEvent[]
+  modelRequestLogs         ModelRequestLog[]
+  whatsappContacts         WhatsAppContact[]
+  whatsappInboundMessages  WhatsAppInboundMessage[]
+  whatsappOutboundMessages WhatsAppOutboundMessage[]
+  whatsappUsageCounters    WhatsAppUsageCounter[]
+
+  @@unique([email])
+  @@map("user")
+}
+
+model Session {
+  id        String   @id
+  expiresAt DateTime
+  token     String
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  ipAddress String?
+  userAgent String?
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([token])
+  @@index([userId])
+  @@map("session")
+}
+
+model Account {
+  id                    String    @id
+  accountId             String
+  providerId            String
+  userId                String
+  user                  User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  accessToken           String?
+  refreshToken          String?
+  idToken               String?
+  accessTokenExpiresAt  DateTime?
+  refreshTokenExpiresAt DateTime?
+  scope                 String?
+  password              String?
+  createdAt             DateTime  @default(now())
+  updatedAt             DateTime  @updatedAt
+
+  @@index([userId])
+  @@map("account")
+}
+
+model Verification {
+  id         String   @id
+  identifier String
+  value      String
+  expiresAt  DateTime
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+
+  @@index([identifier])
+  @@map("verification")
 }

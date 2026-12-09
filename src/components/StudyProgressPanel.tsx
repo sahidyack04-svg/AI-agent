@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 
-type Chapter = { id: number; name: string; status: "pending" | "completed" | "revising"; order: number };
+type Chapter = { id: number; name: string; status: "pending" | "completed" | "revising"; order: number; weak: boolean };
 type Score = { id: number; score: number; maxScore: number; label: string | null; date: string; chapter: { name: string } | null };
 type Subject = { id: number; name: string; chapters: Chapter[]; scores: Score[] };
 
@@ -17,20 +17,13 @@ function ProgressBar({ percent }: { percent: number }) {
     <div className="flex items-center gap-2">
       <div className="h-2 flex-1 overflow-hidden rounded-full bg-background">
         <div
-          className="h-full rounded-full bg-gradient-to-r from-accent-blue to-accent-violet transition-all"
+          className="h-full rounded-full bg-gradient-to-r from-accent-sage to-accent-lavender transition-all"
           style={{ width: `${Math.min(100, Math.max(0, percent))}%` }}
         />
       </div>
       <span className="w-10 shrink-0 text-right text-xs text-muted">{Math.round(percent)}%</span>
     </div>
   );
-}
-
-function weakChapters(subject: Subject): Chapter[] {
-  const lowScoreChapterIds = new Set(
-    subject.scores.filter((s) => s.maxScore > 0 && s.score / s.maxScore < 0.6).map((s) => s.chapter?.name),
-  );
-  return subject.chapters.filter((c) => c.status === "revising" || lowScoreChapterIds.has(c.name));
 }
 
 function SubjectCard({ subject, onChanged }: { subject: Subject; onChanged: () => void }) {
@@ -41,7 +34,9 @@ function SubjectCard({ subject, onChanged }: { subject: Subject; onChanged: () =
   const total = subject.chapters.length;
   const completed = subject.chapters.filter((c) => c.status === "completed").length;
   const percent = total === 0 ? 0 : (completed / total) * 100;
-  const weak = weakChapters(subject);
+  // Real-evidence flag computed server-side via the same engine the chat
+  // prompt and Mastery tab use (see /api/subjects), not a local heuristic.
+  const weak = subject.chapters.filter((c) => c.weak);
 
   async function addChapter(e: React.FormEvent) {
     e.preventDefault();
@@ -111,7 +106,7 @@ function SubjectCard({ subject, onChanged }: { subject: Subject; onChanged: () =
                       onClick={() => setStatus(c.id, s)}
                       className={`rounded-full px-2 py-0.5 text-[10px] ${
                         c.status === s
-                          ? "bg-gradient-to-br from-accent-blue to-accent-violet text-white"
+                          ? "bg-gradient-to-br from-accent-sage to-accent-lavender text-white"
                           : "text-muted hover:text-foreground"
                       }`}
                     >

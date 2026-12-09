@@ -146,7 +146,7 @@ function SchedulePanel() {
             className="rounded-lg border border-card-border bg-background px-2 py-1.5 text-sm"
           />
         </div>
-        <button type="submit" className="rounded-lg bg-gradient-to-br from-accent-blue to-accent-violet px-4 py-1.5 text-sm font-medium text-white">
+        <button type="submit" className="rounded-lg bg-gradient-to-br from-accent-sage to-accent-lavender px-4 py-1.5 text-sm font-medium text-white">
           Add
         </button>
       </form>
@@ -203,7 +203,7 @@ function WeatherPanel() {
     return (
       <div className="rounded-2xl border border-card-border bg-card p-6 text-center">
         <p className="text-sm text-muted">Share your location to get real weather data from Open-Meteo (free, no API key).</p>
-        <button onClick={requestLocation} className="mt-3 rounded-lg bg-gradient-to-br from-accent-blue to-accent-violet px-4 py-2 text-sm font-medium text-white">
+        <button onClick={requestLocation} className="mt-3 rounded-lg bg-gradient-to-br from-accent-sage to-accent-lavender px-4 py-2 text-sm font-medium text-white">
           Use my location
         </button>
         {error && <p className="mt-2 text-xs text-red-500">{error}</p>}
@@ -237,6 +237,24 @@ function WeatherPanel() {
   );
 }
 
-export default function ScheduleWeatherPanel({ view }: { view: "schedule" | "weather" }) {
-  return view === "schedule" ? <SchedulePanel /> : <WeatherPanel />;
+export default function ScheduleWeatherPanel() {
+  const [tab, setTab] = useState<"schedule" | "weather">("schedule");
+  return (
+    <div className="space-y-4">
+      <div className="inline-flex rounded-full border border-card-border bg-card p-1 text-sm">
+        {(["schedule", "weather"] as const).map((t) => (
+          <button
+            key={t}
+            onClick={() => setTab(t)}
+            className={`rounded-full px-4 py-1.5 capitalize transition-colors ${
+              tab === t ? "bg-gradient-to-br from-accent-sage to-accent-lavender text-white" : "text-muted hover:text-foreground"
+            }`}
+          >
+            {t === "schedule" ? "Schedule" : "Weather"}
+          </button>
+        ))}
+      </div>
+      {tab === "schedule" ? <SchedulePanel /> : <WeatherPanel />}
+    </div>
+  );
 }

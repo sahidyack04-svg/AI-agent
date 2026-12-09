@@ -4,6 +4,10 @@ import { buildDiscoveryDigestText } from "@/lib/discovery";
 
 const MAX_RETRIES = 3;
 const POLL_INTERVAL_MS = 60_000;
+// If a reminder is stuck in "sending" longer than this (e.g. the process
+// crashed mid-send), it's safe to assume the attempt never completed and
+// release the claim so the next tick can retry it.
+const STUCK_CLAIM_MS = 5 * 60_000;
 
 let isRunning = false;
 let started = false;
@@ -19,11 +23,29 @@ export async function checkAndSendDueReminders(): Promise<void> {
   if (isRunning) return;
   isRunning = true;
   try {
+    await prisma.reminder.updateMany({
+      where: {
+        channel: "whatsapp",
+        status: "sending",
+        lastAttemptAt: { lt: new Date(Date.now() - STUCK_CLAIM_MS) },
+      },
+      data: { status: "scheduled" },
+    });
+
     const due = await prisma.reminder.findMany({
       where: { channel: "whatsapp", status: "scheduled", dueAt: { lte: new Date() } },
     });
 
     for (const reminder of due) {
+      // Atomically claim the reminder before sending. If this update affects
+      // zero rows, another tick (or instance) already claimed it — skip to
+      // avoid sending the same message twice.
+      const claim = await prisma.reminder.updateMany({
+        where: { id: reminder.id, status: "scheduled" },
+        data: { status: "sending", lastAttemptAt: new Date() },
+      });
+      if (claim.count === 0) continue;
+
       const text = reminder.isDiscoveryDigest ? await buildDiscoveryDigestText() : reminder.text;
       const result = await sendWhatsAppReminder(text);
       const lastAttemptAt = new Date();
@@ -34,17 +56,23 @@ export async function checkAndSendDueReminders(): Promise<void> {
           where: { id: reminder.id },
           data: isRecurring
             ? {
+                status: "scheduled",
                 dueAt: nextOccurrence(reminder.dueAt, reminder.repeat),
                 retryCount: 0,
                 lastAttemptAt,
                 lastError: null,
                 whatsappMsgId: result.messageId,
+                deliveryStatus: "submitted",
+                deliveryError: null,
+                deliveredAt: null,
+                readAt: null,
               }
             : {
                 status: "sent",
                 lastAttemptAt,
                 lastError: null,
                 whatsappMsgId: result.messageId,
+                deliveryStatus: "submitted",
               },
         });
       } else {
