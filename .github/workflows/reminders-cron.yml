@@ -1,0 +1,21 @@
+name: Trigger WhatsApp reminders
+
+# Vercel Hobby plan caps native Cron Jobs at once per day, which is too
+# coarse for reminders with a specific time of day (see
+# src/app/api/cron/reminders/route.ts and src/lib/reminderScheduler.ts —
+# checkAndSendDueReminders only fires on a trigger, it doesn't poll itself
+# on Vercel). This workflow is that trigger, running far more often.
+on:
+  schedule:
+    - cron: "*/5 * * * *"
+  workflow_dispatch: {}
+
+jobs:
+  trigger:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Call /api/cron/reminders
+        run: |
+          curl -fsS -m 20 \
+            -H "Authorization: Bearer ${{ secrets.CRON_SECRET }}" \
+            "${{ secrets.AIRA_BASE_URL }}/api/cron/reminders"
