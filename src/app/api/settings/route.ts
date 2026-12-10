@@ -25,8 +25,17 @@ export async function GET() {
 // refers to, by iterating Intl's round-trip (a timezone's UTC offset can only
 // be found by formatting a guess and correcting for the difference — there is
 // no direct "local time in zone X -> UTC" conversion in the Intl API).
-function zonedWallTimeToUtc(year: number, month: number, day: number, hour: number, minute: number, timeZone: string): Date {
-  let utcGuess = new Date(Date.UTC(year, month - 1, day, hour, minute, 0, 0));
+export function zonedWallTimeToUtc(year: number, month: number, day: number, hour: number, minute: number, timeZone: string): Date {
+  // `target` is the wall-clock reading we're solving for, fixed for the whole
+  // loop. Each pass measures how far the current guess's local reading in
+  // `timeZone` drifts from that FIXED target and corrects by exactly that much.
+  // Comparing against the evolving guess instead (as an earlier version of
+  // this function did) reapplies the zone's UTC offset on every iteration —
+  // for a loop of 2 fixed iterations that overshoots by one full offset
+  // width every time (e.g. 19:00 Asia/Kolkata resolved to 13:30 IST instead
+  // of 19:00 IST), silently mis-timing every scheduled reminder.
+  const target = Date.UTC(year, month - 1, day, hour, minute, 0, 0);
+  let utcGuess = new Date(target);
   for (let i = 0; i < 2; i++) {
     const parts = new Intl.DateTimeFormat("en-US", {
       timeZone,
@@ -40,7 +49,7 @@ function zonedWallTimeToUtc(year: number, month: number, day: number, hour: numb
     }).formatToParts(utcGuess);
     const get = (type: string) => Number(parts.find((p) => p.type === type)?.value ?? 0);
     const seenAsUtc = Date.UTC(get("year"), get("month") - 1, get("day"), get("hour") % 24, get("minute"), get("second"));
-    utcGuess = new Date(utcGuess.getTime() - (seenAsUtc - utcGuess.getTime()));
+    utcGuess = new Date(utcGuess.getTime() - (seenAsUtc - target));
   }
   return utcGuess;
 }
@@ -49,7 +58,7 @@ function zonedWallTimeToUtc(year: number, month: number, day: number, hour: numb
 // falls back to the server's own local clock (UTC in production on Vercel) —
 // which silently mismatches any non-UTC user and is why this must be passed
 // Settings.timezone whenever it's known.
-function nextTimeToday(hhmm: string, timeZone?: string | null): Date {
+export function nextTimeToday(hhmm: string, timeZone?: string | null): Date {
   const [h, m] = hhmm.split(":").map(Number);
   const now = new Date();
 

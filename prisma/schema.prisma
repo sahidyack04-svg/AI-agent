@@ -732,6 +732,132 @@ model DiscoveryItem {
   @@unique([userId, url])
 }
 
+// Project Mentor — a software/creative project the user is building, tracked
+// with real milestones/tasks/notes (never a fabricated progress number: see
+// computeProjectProgress in src/lib/projects.ts). Deliberately separate from
+// Goal/Milestone (academic+personal goal tracking) rather than overloading
+// them — a project has its own shape (technologies, objective, blocked
+// tasks, architecture notes) that doesn't fit the Goal model, and the two
+// are connected through IntelligenceLink instead of a hard FK, exactly like
+// every other cross-entity connection in that graph. Status never includes
+// a "deleted" state and there is no project-delete route — only archive —
+// so project history is never silently lost.
+model Project {
+  id              Int       @id @default(autoincrement())
+  userId          String
+  user            User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  name            String
+  description     String?
+  category        String? // free text, e.g. "AI application", "website", "mobile app"
+  technologies    String? // comma-separated, same convention as Settings.enabledReminderCategories
+  objective       String?
+  expectedOutcome String?
+  status          String    @default("planning") // "planning" | "active" | "paused" | "completed" | "archived"
+  startDate       DateTime  @default(now())
+  targetDate      DateTime?
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
+
+  milestones ProjectMilestone[]
+  tasks      ProjectTask[]
+  notes      ProjectNote[]
+
+  @@index([userId, status])
+}
+
+model ProjectMilestone {
+  id          Int       @id @default(autoincrement())
+  userId      String
+  user        User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  projectId   Int
+  project     Project   @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  title       String
+  description String?
+  targetDate  DateTime?
+  status      String    @default("pending") // "pending" | "in_progress" | "completed"
+  order       Int       @default(0)
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+
+  tasks ProjectTask[]
+}
+
+model ProjectTask {
+  id            Int               @id @default(autoincrement())
+  userId        String
+  user          User              @relation(fields: [userId], references: [id], onDelete: Cascade)
+  projectId     Int
+  project       Project           @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  milestoneId   Int?
+  milestone     ProjectMilestone? @relation(fields: [milestoneId], references: [id])
+  title         String
+  description   String?
+  status        String            @default("todo") // "todo" | "in_progress" | "blocked" | "completed"
+  blockedReason String? // set by the user/AI only when status is "blocked" — never a guessed reason
+  priority      String            @default("medium") // "high" | "medium" | "low"
+  order         Int               @default(0)
+  completedAt   DateTime?
+  createdAt     DateTime          @default(now())
+  updatedAt     DateTime          @updatedAt
+
+  // Self-relation, same pattern as DailyTask's dependsOnTaskId — a task is
+  // structurally blocked when its dependency isn't done yet, a real fact
+  // rather than an inferred one.
+  dependsOnTaskId Int?
+  dependsOnTask   ProjectTask?  @relation("ProjectTaskDependency", fields: [dependsOnTaskId], references: [id])
+  blockedTasks    ProjectTask[] @relation("ProjectTaskDependency")
+}
+
+// Project memory — technical decisions, architecture notes, and known
+// issues the user (or AIRA, with their confirmation) recorded. Deliberately
+// separate from MemoryEntry: these are project-scoped technical records, not
+// general personal facts, and are always shown with their real kind/project
+// rather than mixed into the general memory list.
+model ProjectNote {
+  id        Int      @id @default(autoincrement())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  projectId Int
+  project   Project  @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  kind      String   @default("general") // "decision" | "architecture" | "issue" | "general"
+  title     String
+  content   String
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+// Personal Intelligence Graph — a typed edge between two of the user's own
+// entities (goal/subject/topic/memory/task/milestone/interest), letting AIRA
+// surface "how does X connect to Y" instead of treating every record as
+// isolated. sourceType/targetType+Id are plain string+int refs (not real FKs)
+// because the edge can point at any of several unrelated tables — ownership
+// is still always enforced by scoping every query through userId, exactly
+// like every other model here. Mirrors MemoryEntry's source/confidence
+// pattern: "user_explicit" links were stated or confirmed by the user,
+// "ai_inferred" links are a deterministic heuristic match (never an LLM
+// guess) and start as status "active" (a visible, dismissible suggestion)
+// until the user confirms or rejects it — never silently promoted to a fact.
+model IntelligenceLink {
+  id         Int      @id @default(autoincrement())
+  userId     String
+  user       User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  sourceType String // "goal" | "subject" | "topic" | "memory" | "task" | "milestone" | "interest"
+  sourceId   Int
+  targetType String
+  targetId   Int
+  relation   String // "relates_to" | "supports" | "part_of" | "mentions"
+  reason     String? // short human-readable evidence for why this link exists, e.g. "both reference 'Python'"
+  confidence Float? // 0..1, only meaningful for source: "ai_inferred"
+  source     String   @default("ai_inferred") // "user_explicit" | "ai_inferred"
+  status     String   @default("active") // "active" | "confirmed" | "rejected"
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+
+  @@unique([userId, sourceType, sourceId, targetType, targetId, relation])
+  @@index([userId, sourceType, sourceId])
+  @@index([userId, targetType, targetId])
+}
+
 model User {
   id            String    @id
   name          String
@@ -777,6 +903,11 @@ model User {
   whatsappInboundMessages  WhatsAppInboundMessage[]
   whatsappOutboundMessages WhatsAppOutboundMessage[]
   whatsappUsageCounters    WhatsAppUsageCounter[]
+  intelligenceLinks        IntelligenceLink[]
+  projects                 Project[]
+  projectMilestones        ProjectMilestone[]
+  projectTasks             ProjectTask[]
+  projectNotes             ProjectNote[]
 
   @@unique([email])
   @@map("user")

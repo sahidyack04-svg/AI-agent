@@ -13,6 +13,8 @@ import DailyCheckInCard from "@/components/dashboard/DailyCheckInCard";
 import TodaysFocusPanel from "@/components/dashboard/TodaysFocusPanel";
 import ReadingJourneyPanel from "@/components/dashboard/ReadingJourneyPanel";
 import PersonalInsightsCard from "@/components/dashboard/PersonalInsightsCard";
+import ConnectionsPanel from "@/components/dashboard/ConnectionsPanel";
+import ProjectsOverviewPanel from "@/components/dashboard/ProjectsOverviewPanel";
 import GoalsPanel from "@/components/dashboard/GoalsPanel";
 import SyllabusPreviewPanel from "@/components/dashboard/SyllabusPreviewPanel";
 import AcademicPreviewPanel from "@/components/dashboard/AcademicPreviewPanel";
@@ -228,8 +230,14 @@ export default function Dashboard({
       {/* 7b. Personal insights — overdue tasks, study recommendation, weekly trend */}
       <PersonalInsightsCard />
 
+      {/* 7b2. Personal Intelligence Graph — real connections between goals/subjects/memories, confirm or dismiss suggestions */}
+      <ConnectionsPanel />
+
       {/* 7c. Goals — active goals, milestones, real progress */}
       <GoalsPanel />
+
+      {/* 7c2. Projects — active projects, blockers, upcoming milestones, recommended next step */}
+      <ProjectsOverviewPanel onOpen={() => onNavigate("projects")} />
 
       {/* 7d. Leaderboard preview */}
       <LeaderboardPreviewPanel onOpen={() => onNavigate("leaderboard")} />

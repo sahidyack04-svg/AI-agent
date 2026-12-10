@@ -13,6 +13,7 @@ import {
 } from "@/lib/ollama";
 import { buildAcademicContextBlock } from "@/lib/academicContext";
 import { buildPersonalContextBlock, languageHint } from "@/lib/personalContext";
+import { buildProjectContextBlock } from "@/lib/projectContext";
 import { relativeDayLabel, resolveRelativeDate } from "@/lib/relativeDay";
 import { localDateKey, parseDateKey } from "@/lib/dateKey";
 import { selectRelevantMemories } from "@/lib/memoryRelevance";
@@ -33,6 +34,7 @@ const TASK_ADD_KEYWORDS = /\b(add (a |an |another )?(new )?task|new task|add .* 
 const ACADEMIC_KEYWORDS =
   /\b(study|studying|subject|exam|test|chapter|topic|syllabus|weak|practice|grade|curriculum|school|revis(e|ion)|homework|marks?|score)/i;
 const PERSONAL_KEYWORDS = /\b(task|tasks|todo|to-do|plan|planned|today|book|read|reading|remind(er|ers)?)/i;
+const PROJECT_KEYWORDS = /\b(project|projects|milestone|milestones|codebase|repo|repository|build(ing)?|debug(ging)?|architecture)/i;
 
 function formatConfirmation(text: string, whenIso: string, repeat: string, channel: string): string {
   const when = new Date(whenIso);
@@ -143,6 +145,7 @@ async function buildMessages(
 
   const academicBlock = ACADEMIC_KEYWORDS.test(lastUserRawMessage) ? await buildAcademicContextBlock(userId).catch(() => "") : "";
   const personalBlock = PERSONAL_KEYWORDS.test(lastUserRawMessage) ? await buildPersonalContextBlock(userId).catch(() => "") : "";
+  const projectBlock = PROJECT_KEYWORDS.test(lastUserRawMessage) ? await buildProjectContextBlock(userId).catch(() => "") : "";
   const langHint = languageHint(settings?.speechLang ?? "en-US");
   const voiceHint =
     mode === "voice"
@@ -167,6 +170,7 @@ async function buildMessages(
           memoryBlock,
           academicBlock,
           personalBlock,
+          projectBlock,
           actionNote,
         ]
           .filter(Boolean)

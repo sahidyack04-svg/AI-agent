@@ -81,6 +81,19 @@ export async function sendWhatsAppReminder(bodyText: string): Promise<SendResult
     };
   }
 
+  // Zero-spend policy: as of Meta's Oct 1 2026 pricing change, business-initiated
+  // template messages (the only kind this function can send — see the docstring
+  // above) have NO free allowance at all, unlike free-form service replies
+  // which still get 1,000/month free. Every call here would therefore incur a
+  // real charge. Require an explicit opt-in rather than ever spending silently.
+  if (process.env.WHATSAPP_ACCEPT_TEMPLATE_CHARGES !== "true") {
+    return {
+      ok: false,
+      error:
+        "Skipped: WhatsApp template messages are billed per-send with no free tier (Meta pricing change effective 2026-10-01). Set WHATSAPP_ACCEPT_TEMPLATE_CHARGES=true to explicitly allow paid sends.",
+    };
+  }
+
   const usesPlaceholderTemplate = config.templateName === "hello_world";
   const url = `https://graph.facebook.com/${GRAPH_VERSION}/${config.phoneNumberId}/messages`;
 

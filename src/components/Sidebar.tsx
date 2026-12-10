@@ -13,6 +13,7 @@ export type Section =
   | "academics"
   | "activities"
   | "leaderboard"
+  | "projects"
   | "whatsapp"
   | "settings";
 
@@ -36,6 +37,10 @@ const GROUPS: { label: string; items: NavItem[] }[] = [
       { id: "activities", label: "Recent Activities", icon: <ActivityIcon /> },
       { id: "leaderboard", label: "Leaderboard", icon: <LeaderboardIcon /> },
     ],
+  },
+  {
+    label: "Projects",
+    items: [{ id: "projects", label: "Project Mentor", icon: <ProjectIcon /> }],
   },
   {
     label: "Personal",
@@ -252,6 +257,15 @@ function CompassIcon() {
     <svg {...iconProps()}>
       <circle cx="12" cy="12" r="10" />
       <polygon points="16.24 7.76 14.12 14.12 7.76 16.24 9.88 9.88 16.24 7.76" />
+    </svg>
+  );
+}
+function ProjectIcon() {
+  return (
+    <svg {...iconProps()}>
+      <rect x="3" y="4" width="18" height="16" rx="2" />
+      <path d="M8 9h8M8 13h5" strokeLinecap="round" />
+      <path d="M8 17h3" strokeLinecap="round" />
     </svg>
   );
 }

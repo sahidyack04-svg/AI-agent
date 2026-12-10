@@ -28,6 +28,10 @@ import * as realtimeToolRelay from "./tests/realtime-tool-relay.test";
 import * as realtimeTokenMint from "./tests/realtime-token-mint.test";
 import * as realtimeSettingsDefault from "./tests/realtime-settings-default.test";
 import * as whatsappAutoReply from "./tests/whatsapp-auto-reply.test";
+import * as whatsappZeroSpend from "./tests/whatsapp-zero-spend.test";
+import * as reminderTimezone from "./tests/reminder-timezone.test";
+import * as intelligenceGraph from "./tests/intelligence-graph.test";
+import * as projectMentor from "./tests/project-mentor.test";
 import { setupTestUsers, teardownTestUsers } from "./tests/testUsers";
 
 type TestFn = () => void | Promise<void>;
@@ -72,6 +76,10 @@ async function main() {
   realtimeTokenMint.run(harness);
   realtimeSettingsDefault.run(harness);
   whatsappAutoReply.run(harness);
+  whatsappZeroSpend.run(harness);
+  reminderTimezone.run(harness);
+  intelligenceGraph.run(harness);
+  projectMentor.run(harness);
 
   for (const { name, fn } of queue) {
     try {

@@ -26,6 +26,7 @@ import { createAiraTools } from "@/lib/aiTools";
 import { buildSystemPrompt } from "@/lib/systemPrompt";
 import { buildAcademicContextBlock } from "@/lib/academicContext";
 import { buildPersonalContextBlock, languageHint } from "@/lib/personalContext";
+import { buildProjectContextBlock } from "@/lib/projectContext";
 
 export const GEMINI_LIVE_MODEL = "gemini-3.8-live";
 
@@ -100,8 +101,9 @@ export async function buildRealtimeSystemInstruction(userId: string): Promise<st
   const langHint = languageHint(settings?.speechLang ?? "en-US");
   const academicBlock = await buildAcademicContextBlock(userId).catch(() => "");
   const personalBlock = await buildPersonalContextBlock(userId).catch(() => "");
+  const projectBlock = await buildProjectContextBlock(userId).catch(() => "");
 
-  return [base, realtimeHint, langHint, academicBlock, personalBlock].filter(Boolean).join("\n\n");
+  return [base, realtimeHint, langHint, academicBlock, personalBlock, projectBlock].filter(Boolean).join("\n\n");
 }
 
 export type RealtimeSessionConfig = {

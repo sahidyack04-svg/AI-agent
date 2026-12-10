@@ -31,6 +31,30 @@ import { getMistakes, recommendRevisionFromMistakes } from "@/lib/mistakes";
 import { generateAssessmentForUser } from "@/lib/assessmentGeneration";
 import { generateStudyPlan } from "@/lib/studyPlan";
 import { evaluateFormula } from "@/lib/mathVerify";
+import { getRelevantConnections, ENTITY_TYPES, type EntityType } from "@/lib/intelligenceGraph";
+import {
+  getProjectsWithProgress,
+  getProjectDetails,
+  createProject,
+  updateProject,
+  createProjectMilestone,
+  updateProjectMilestone,
+  createProjectTask,
+  updateProjectTask,
+  createProjectNote,
+  buildProjectReport,
+  getProjectRecommendations,
+  PROJECT_STATUSES,
+  MILESTONE_STATUSES,
+  TASK_STATUSES,
+  TASK_PRIORITIES,
+  NOTE_KINDS,
+  type ProjectStatus,
+  type ProjectMilestoneStatus,
+  type ProjectTaskStatus,
+  type ProjectTaskPriority,
+  type ProjectNoteKind,
+} from "@/lib/projects";
 
 const dateOptsSchema = z.object({
   relative_days: z.number().optional().describe("0 = today, 1 = tomorrow, 2 = day after tomorrow, etc. Omit if weekday or specific_date is given."),
@@ -428,6 +452,29 @@ export function createAiraTools(userId: string) {
     },
   });
 
+  // --- Personal Intelligence Graph -------------------------------------------
+
+  const getConnectionsTool = tool({
+    description:
+      "Get real, already-known connections between one of the user's goals/subjects/memories/tasks/milestones/interests and the rest of their saved data (e.g. which subject a goal relates to, or what a saved memory connects to). Every connection returned was either stated by the user or found by a deterministic text match — never invented. Use this before claiming two things of the user's are related.",
+    inputSchema: z.object({
+      entityType: z.enum(ENTITY_TYPES as unknown as [EntityType, ...EntityType[]]).describe("Which kind of entity to look up connections for."),
+      entityId: z.number().describe("Real id of that entity — e.g. a goalId from get_goals. Never guess an id."),
+    }),
+    execute: async ({ entityType, entityId }) => {
+      const edges = await getRelevantConnections(userId, entityType, entityId);
+      return {
+        connections: edges.map((e) => ({
+          from: `${e.source.type}:${e.source.label}`,
+          to: `${e.target.type}:${e.target.label}`,
+          relation: e.relation,
+          reason: e.reason,
+          confirmedByUser: e.linkSource === "user_explicit" || e.status === "confirmed",
+        })),
+      };
+    },
+  });
+
   // --- General intelligence utilities ---------------------------------------
 
   const verifyCalculationTool = tool({
@@ -624,6 +671,225 @@ export function createAiraTools(userId: string) {
       }),
   });
 
+  // --- Project Mentor ---------------------------------------------------
+  // Read tools run directly. Mutating tools follow the SAME established
+  // rule as create_goal above: create_project requires the user to have
+  // seen and confirmed a proposed plan first; status transitions to
+  // "completed"/"archived" must be stated and confirmed before calling.
+  // There is deliberately no delete tool for any project entity — matching
+  // the rest of this file's "no delete tool" rule — and no filesystem,
+  // shell, GitHub, or deployment access of any kind.
+
+  const getProjectsTool = tool({
+    description: "Get the user's real projects with REAL progress computed from their actual tasks — never estimate progress yourself. progress.percent is null when a project has zero tasks.",
+    inputSchema: z.object({ status: z.enum([...PROJECT_STATUSES] as [ProjectStatus, ...ProjectStatus[]]).optional().describe("Omit for all statuses.") }),
+    execute: async ({ status }) => {
+      const projects = await getProjectsWithProgress(userId, status);
+      return {
+        projects: projects.map((p) => ({
+          id: p.id,
+          name: p.name,
+          category: p.category,
+          status: p.status,
+          progress: p.progress,
+          blockedTaskCount: p.blockedTaskCount,
+          milestoneCount: p.milestoneCount,
+          daysSinceActivity: p.daysSinceActivity,
+          needsAttention: p.isStale,
+        })),
+      };
+    },
+  });
+
+  const getProjectDetailsTool = tool({
+    description: "Get full real detail for one project: milestones, tasks, notes, and real progress. The projectId MUST come from a prior get_projects call.",
+    inputSchema: z.object({ projectId: z.number() }),
+    execute: async ({ projectId }) => {
+      const project = await getProjectDetails(userId, projectId);
+      if (!project) return { ok: false, error: "No project with that id exists." };
+      return {
+        ok: true,
+        name: project.name,
+        description: project.description,
+        category: project.category,
+        technologies: project.technologies,
+        objective: project.objective,
+        expectedOutcome: project.expectedOutcome,
+        status: project.status,
+        progress: project.progress,
+        milestones: project.milestones.map((m) => ({ id: m.id, title: m.title, status: m.status, targetDate: m.targetDate?.toISOString().slice(0, 10) ?? null, taskCount: m.tasks.length })),
+        unassignedTasks: project.tasks.map((t) => ({ id: t.id, title: t.title, status: t.status, priority: t.priority })),
+        notes: project.notes.map((n) => ({ id: n.id, kind: n.kind, title: n.title, content: n.content })),
+      };
+    },
+  });
+
+  const getProjectProgressTool = tool({
+    description: "Get a project's real progress breakdown by milestone plus any currently blocked tasks and why. Never invents a blocker or percentage.",
+    inputSchema: z.object({ projectId: z.number() }),
+    execute: async ({ projectId }) => {
+      const report = await buildProjectReport(userId, projectId);
+      if (!report) return { ok: false, error: "No project with that id exists." };
+      return { ok: true, project: report.project, milestones: report.milestones, blockedTasks: report.blockedTasks };
+    },
+  });
+
+  const getProjectHistoryTool = tool({
+    description: "Get a project's real technical history: decisions, architecture notes, known issues, and most recently changed items. Never invents a past decision.",
+    inputSchema: z.object({ projectId: z.number() }),
+    execute: async ({ projectId }) => {
+      const report = await buildProjectReport(userId, projectId);
+      if (!report) return { ok: false, error: "No project with that id exists." };
+      return { ok: true, notesByKind: report.notesByKind, recentChanges: report.recentChanges };
+    },
+  });
+
+  const getProjectRecommendationsTool = tool({
+    description: "Get the real next useful task to work on, for one project or across all active projects — ranked by actual milestone/task order, never invented. Returns nothing for a project with no actionable (non-blocked, non-completed) task.",
+    inputSchema: z.object({ projectId: z.number().optional().describe("Omit to get a recommendation across all active projects.") }),
+    execute: async ({ projectId }) => ({ recommendations: await getProjectRecommendations(userId, projectId) }),
+  });
+
+  const createProjectTool = tool({
+    description:
+      "Create a new project, ONLY after you have proposed the objective/milestone breakdown to the user in your reply and they explicitly confirmed it. Never call this on the first message about a project idea — describe the plan first and wait for confirmation. Reversible — the project can be edited, paused, or archived later, never silently deleted.",
+    inputSchema: z.object({
+      name: z.string(),
+      description: z.string().optional(),
+      category: z.string().optional().describe("Free text, e.g. 'AI application', 'website'"),
+      technologies: z.string().optional().describe("Comma-separated, e.g. 'Python, FastAPI, Postgres'"),
+      objective: z.string().optional(),
+      expectedOutcome: z.string().optional(),
+      target_date: z.string().optional().describe("YYYY-MM-DD"),
+      milestones: z.array(z.object({ title: z.string(), target_date: z.string().optional().describe("YYYY-MM-DD") })).optional().describe("The confirmed milestone breakdown, in order"),
+    }),
+    execute: async (args) =>
+      dedupedWrite("create_project", args, async () => {
+        const project = await createProject(userId, {
+          name: args.name,
+          description: args.description,
+          category: args.category,
+          technologies: args.technologies,
+          objective: args.objective,
+          expectedOutcome: args.expectedOutcome,
+          targetDate: args.target_date ? new Date(args.target_date) : undefined,
+          milestones: args.milestones?.map((m) => ({ title: m.title, targetDate: m.target_date ? new Date(m.target_date) : undefined })),
+        });
+        return { ok: true, projectId: project.id, name: project.name, milestoneCount: project.milestones.length };
+      }),
+  });
+
+  const updateProjectTool = tool({
+    description:
+      "Update a project's status, description, technologies, or target date. The projectId MUST come from a prior get_projects call. Changing status to 'completed' or 'archived' is a meaningful state change — only call with one of those after the user has clearly said they want that change, not as a guess.",
+    inputSchema: z.object({
+      projectId: z.number(),
+      status: z.enum([...PROJECT_STATUSES] as [ProjectStatus, ...ProjectStatus[]]).optional(),
+      description: z.string().optional(),
+      technologies: z.string().optional(),
+      objective: z.string().optional(),
+      expectedOutcome: z.string().optional(),
+      target_date: z.string().optional().describe("YYYY-MM-DD"),
+    }),
+    execute: async (args) =>
+      dedupedWrite("update_project", args, async () => {
+        const { projectId, target_date, ...rest } = args;
+        const result = await updateProject(userId, projectId, { ...rest, ...(target_date !== undefined ? { targetDate: target_date ? new Date(target_date) : null } : {}) });
+        if (!result.ok) return { ok: false, error: result.error };
+        return { ok: true, name: result.project.name, status: result.project.status };
+      }),
+  });
+
+  const createProjectMilestoneTool = tool({
+    description: "Add a milestone to an existing project. The projectId MUST come from a prior get_projects call — never guess an id.",
+    inputSchema: z.object({ projectId: z.number(), title: z.string(), description: z.string().optional(), target_date: z.string().optional().describe("YYYY-MM-DD") }),
+    execute: async (args) =>
+      dedupedWrite("create_project_milestone", args, async () => {
+        const result = await createProjectMilestone(userId, args.projectId, {
+          title: args.title,
+          description: args.description,
+          targetDate: args.target_date ? new Date(args.target_date) : undefined,
+        });
+        if (!result.ok) return { ok: false, error: result.error };
+        return { ok: true, milestoneId: result.milestone.id, title: result.milestone.title };
+      }),
+  });
+
+  const updateProjectMilestoneTool = tool({
+    description: "Update a project milestone's status/title/target date. The projectId and milestoneId MUST come from a prior get_project_details call.",
+    inputSchema: z.object({
+      projectId: z.number(),
+      milestoneId: z.number(),
+      status: z.enum([...MILESTONE_STATUSES] as [ProjectMilestoneStatus, ...ProjectMilestoneStatus[]]).optional(),
+      title: z.string().optional(),
+      target_date: z.string().optional().describe("YYYY-MM-DD"),
+    }),
+    execute: async (args) =>
+      dedupedWrite("update_project_milestone", args, async () => {
+        const { projectId, milestoneId, target_date, ...rest } = args;
+        const result = await updateProjectMilestone(userId, projectId, milestoneId, {
+          ...rest,
+          ...(target_date !== undefined ? { targetDate: target_date ? new Date(target_date) : null } : {}),
+        });
+        if (!result.ok) return { ok: false, error: result.error };
+        return { ok: true, title: result.milestone.title, status: result.milestone.status };
+      }),
+  });
+
+  const createProjectTaskTool = tool({
+    description:
+      "Create a new task on a project, optionally under a milestone. Reversible — the user can edit it later. The projectId/milestoneId/dependsOnTaskId MUST come from a prior get_projects/get_project_details call.",
+    inputSchema: z.object({
+      projectId: z.number(),
+      title: z.string(),
+      description: z.string().optional(),
+      milestoneId: z.number().optional(),
+      priority: z.enum([...TASK_PRIORITIES] as [ProjectTaskPriority, ...ProjectTaskPriority[]]).default("medium"),
+      dependsOnTaskId: z.number().optional().describe("Real task id this one can't start until, if applicable."),
+    }),
+    execute: async (args) =>
+      dedupedWrite("create_project_task", args, async () => {
+        const { projectId, ...rest } = args;
+        const result = await createProjectTask(userId, projectId, rest);
+        if (!result.ok) return { ok: false, error: result.error };
+        return { ok: true, taskId: result.task.id, title: result.task.title };
+      }),
+  });
+
+  const updateProjectTaskTool = tool({
+    description: "Update a project task's status (e.g. mark in_progress/blocked/completed), priority, or blocked reason. The taskId MUST come from a prior get_project_details call.",
+    inputSchema: z.object({
+      taskId: z.number(),
+      status: z.enum([...TASK_STATUSES] as [ProjectTaskStatus, ...ProjectTaskStatus[]]).optional(),
+      priority: z.enum([...TASK_PRIORITIES] as [ProjectTaskPriority, ...ProjectTaskPriority[]]).optional(),
+      blocked_reason: z.string().optional().describe("Required context when setting status to 'blocked' — never invent a reason yourself."),
+    }),
+    execute: async (args) =>
+      dedupedWrite("update_project_task", args, async () => {
+        const result = await updateProjectTask(userId, args.taskId, { status: args.status, priority: args.priority, blockedReason: args.blocked_reason });
+        if (!result.ok) return { ok: false, error: result.error };
+        return { ok: true, title: result.task.title, status: result.task.status };
+      }),
+  });
+
+  const addProjectNoteTool = tool({
+    description:
+      "Record a technical decision, architecture note, known issue, or general note on a project — this is the project's persistent memory across conversations. Only save something the user actually stated or that you both just discussed, never a fabricated decision.",
+    inputSchema: z.object({
+      projectId: z.number(),
+      kind: z.enum([...NOTE_KINDS] as [ProjectNoteKind, ...ProjectNoteKind[]]).default("general"),
+      title: z.string(),
+      content: z.string(),
+    }),
+    execute: async (args) =>
+      dedupedWrite("add_project_note", args, async () => {
+        const { projectId, ...rest } = args;
+        const result = await createProjectNote(userId, projectId, rest);
+        if (!result.ok) return { ok: false, error: result.error };
+        return { ok: true, noteId: result.note.id, title: result.note.title };
+      }),
+  });
+
   return {
     get_tasks: getTasksTool,
     get_reminders: getRemindersTool,
@@ -643,6 +909,7 @@ export function createAiraTools(userId: string) {
     get_task_dependencies: getTaskDependenciesTool,
     update_task_priority: updateTaskPriorityTool,
     get_upcoming_deadlines: getUpcomingDeadlinesTool,
+    get_connections: getConnectionsTool,
     verify_calculation: verifyCalculationTool,
     get_academic_profile: getAcademicProfileTool,
     get_subject_progress: getSubjectProgressTool,
@@ -655,6 +922,18 @@ export function createAiraTools(userId: string) {
     get_assessment_results: getAssessmentResultsTool,
     generate_practice_questions: generatePracticeQuestionsTool,
     create_revision_plan: createRevisionPlanTool,
+    get_projects: getProjectsTool,
+    get_project_details: getProjectDetailsTool,
+    get_project_progress: getProjectProgressTool,
+    get_project_history: getProjectHistoryTool,
+    get_project_recommendations: getProjectRecommendationsTool,
+    create_project: createProjectTool,
+    update_project: updateProjectTool,
+    create_project_milestone: createProjectMilestoneTool,
+    update_project_milestone: updateProjectMilestoneTool,
+    create_project_task: createProjectTaskTool,
+    update_project_task: updateProjectTaskTool,
+    add_project_note: addProjectNoteTool,
   };
 }
 
