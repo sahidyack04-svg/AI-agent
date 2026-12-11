@@ -27,6 +27,8 @@ import { buildSystemPrompt } from "@/lib/systemPrompt";
 import { buildAcademicContextBlock } from "@/lib/academicContext";
 import { buildPersonalContextBlock, languageHint } from "@/lib/personalContext";
 import { buildProjectContextBlock } from "@/lib/projectContext";
+import { buildKnowledgeContextBlock } from "@/lib/knowledgeContext";
+import { buildLocationContextBlock } from "@/lib/locationContext";
 
 export const GEMINI_LIVE_MODEL = "gemini-3.8-live";
 
@@ -102,8 +104,10 @@ export async function buildRealtimeSystemInstruction(userId: string): Promise<st
   const academicBlock = await buildAcademicContextBlock(userId).catch(() => "");
   const personalBlock = await buildPersonalContextBlock(userId).catch(() => "");
   const projectBlock = await buildProjectContextBlock(userId).catch(() => "");
+  const knowledgeBlock = await buildKnowledgeContextBlock(userId).catch(() => "");
+  const locationBlock = await buildLocationContextBlock(userId).catch(() => "");
 
-  return [base, realtimeHint, langHint, academicBlock, personalBlock, projectBlock].filter(Boolean).join("\n\n");
+  return [base, realtimeHint, langHint, academicBlock, personalBlock, projectBlock, knowledgeBlock, locationBlock].filter(Boolean).join("\n\n");
 }
 
 export type RealtimeSessionConfig = {

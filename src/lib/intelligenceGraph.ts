@@ -23,6 +23,7 @@ export const ENTITY_TYPES = [
   "project",
   "project_milestone",
   "project_task",
+  "document",
 ] as const;
 export type EntityType = (typeof ENTITY_TYPES)[number];
 
@@ -99,6 +100,10 @@ async function resolveNode(userId: string, type: EntityType, id: number): Promis
     case "project_task": {
       const row = await prisma.projectTask.findFirst({ where: { id, userId }, select: { title: true } });
       return row ? { type, id, label: row.title } : null;
+    }
+    case "document": {
+      const row = await prisma.document.findFirst({ where: { id, userId }, select: { fileName: true } });
+      return row ? { type, id, label: row.fileName } : null;
     }
     default:
       return null;
@@ -232,7 +237,7 @@ type Candidate = { sourceType: EntityType; sourceId: number; targetType: EntityT
  * the user's past dismissal), and "confirmed" ones are left untouched.
  */
 export async function inferLinks(userId: string): Promise<{ created: number; refreshed: number; consideredPairs: number }> {
-  const [goals, subjects, interests, memories, projects] = await Promise.all([
+  const [goals, subjects, interests, memories, projects, documents] = await Promise.all([
     prisma.goal.findMany({ where: { userId, status: "active" }, select: { id: true, title: true, description: true } }),
     prisma.subject.findMany({ where: { userId, confirmed: true }, select: { id: true, name: true } }),
     prisma.interest.findMany({ where: { userId }, select: { id: true, label: true } }),
@@ -241,6 +246,7 @@ export async function inferLinks(userId: string): Promise<{ created: number; ref
       where: { userId, status: { in: ["planning", "active", "paused"] } },
       select: { id: true, name: true, description: true, objective: true, expectedOutcome: true, technologies: true },
     }),
+    prisma.document.findMany({ where: { userId, status: "ready", archived: false }, select: { id: true, fileName: true, extractedText: true } }),
   ]);
 
   const candidates: Candidate[] = [];
@@ -304,6 +310,64 @@ export async function inferLinks(userId: string): Promise<{ created: number; ref
     }
   }
 
+  // Document <-> goal/subject/project/interest — only the first slice of the
+  // extracted text is scanned (documents can be long; this is a relevance
+  // signal, not a full-text requirement) and only for names actually long
+  // enough to be a real signal (see MIN_MATCH_LENGTH / containsWholeWord).
+  const DOCUMENT_SCAN_CHARS = 4000;
+  for (const document of documents) {
+    const docText = (document.extractedText ?? "").slice(0, DOCUMENT_SCAN_CHARS);
+    if (!docText) continue;
+    for (const goal of goals) {
+      if (containsWholeWord(docText, goal.title)) {
+        candidates.push({
+          sourceType: "document",
+          sourceId: document.id,
+          targetType: "goal",
+          targetId: goal.id,
+          reason: `Document "${document.fileName}" mentions the goal "${goal.title}".`,
+          confidence: 0.6,
+        });
+      }
+    }
+    for (const subject of subjects) {
+      if (containsWholeWord(docText, subject.name)) {
+        candidates.push({
+          sourceType: "document",
+          sourceId: document.id,
+          targetType: "subject",
+          targetId: subject.id,
+          reason: `Document "${document.fileName}" mentions the subject "${subject.name}".`,
+          confidence: 0.6,
+        });
+      }
+    }
+    for (const project of projects) {
+      if (containsWholeWord(docText, project.name)) {
+        candidates.push({
+          sourceType: "document",
+          sourceId: document.id,
+          targetType: "project",
+          targetId: project.id,
+          reason: `Document "${document.fileName}" mentions the project "${project.name}".`,
+          confidence: 0.6,
+        });
+      }
+    }
+    for (const interest of interests) {
+      if (containsWholeWord(docText, interest.label)) {
+        candidates.push({
+          sourceType: "document",
+          sourceId: document.id,
+          targetType: "interest",
+          targetId: interest.id,
+          reason: `Document "${document.fileName}" mentions the interest "${interest.label}".`,
+          confidence: 0.55,
+        });
+      }
+    }
+  }
+
   for (const memory of memories) {
     const memoryText = `${memory.label} ${memory.content}`;
     for (const subject of subjects) {
@@ -351,6 +415,18 @@ export async function inferLinks(userId: string): Promise<{ created: number; ref
           targetId: project.id,
           reason: `Memory "${memory.label}" mentions the project "${project.name}".`,
           confidence: 0.65,
+        });
+      }
+    }
+    for (const document of documents) {
+      if (containsWholeWord(memoryText, document.fileName)) {
+        candidates.push({
+          sourceType: "memory",
+          sourceId: memory.id,
+          targetType: "document",
+          targetId: document.id,
+          reason: `Memory "${memory.label}" mentions the document "${document.fileName}".`,
+          confidence: 0.6,
         });
       }
     }

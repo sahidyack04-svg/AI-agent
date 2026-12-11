@@ -32,6 +32,8 @@ import * as whatsappZeroSpend from "./tests/whatsapp-zero-spend.test";
 import * as reminderTimezone from "./tests/reminder-timezone.test";
 import * as intelligenceGraph from "./tests/intelligence-graph.test";
 import * as projectMentor from "./tests/project-mentor.test";
+import * as knowledgeStudio from "./tests/knowledge-studio.test";
+import * as locationIntelligence from "./tests/location-intelligence.test";
 import { setupTestUsers, teardownTestUsers } from "./tests/testUsers";
 
 type TestFn = () => void | Promise<void>;
@@ -80,6 +82,8 @@ async function main() {
   reminderTimezone.run(harness);
   intelligenceGraph.run(harness);
   projectMentor.run(harness);
+  knowledgeStudio.run(harness);
+  locationIntelligence.run(harness);
 
   for (const { name, fn } of queue) {
     try {

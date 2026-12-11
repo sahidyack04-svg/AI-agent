@@ -14,6 +14,7 @@ export type Section =
   | "activities"
   | "leaderboard"
   | "projects"
+  | "knowledge"
   | "whatsapp"
   | "settings";
 
@@ -40,7 +41,10 @@ const GROUPS: { label: string; items: NavItem[] }[] = [
   },
   {
     label: "Projects",
-    items: [{ id: "projects", label: "Project Mentor", icon: <ProjectIcon /> }],
+    items: [
+      { id: "projects", label: "Project Mentor", icon: <ProjectIcon /> },
+      { id: "knowledge", label: "Knowledge Studio", icon: <KnowledgeIcon /> },
+    ],
   },
   {
     label: "Personal",
@@ -266,6 +270,14 @@ function ProjectIcon() {
       <rect x="3" y="4" width="18" height="16" rx="2" />
       <path d="M8 9h8M8 13h5" strokeLinecap="round" />
       <path d="M8 17h3" strokeLinecap="round" />
+    </svg>
+  );
+}
+function KnowledgeIcon() {
+  return (
+    <svg {...iconProps()}>
+      <path d="M4 6.5A2.5 2.5 0 0 1 6.5 4H11v16H6.5A2.5 2.5 0 0 0 4 22.5v-16Z" />
+      <path d="M20 6.5A2.5 2.5 0 0 0 17.5 4H13v16h4.5a2.5 2.5 0 0 1 2.5 2.5v-16Z" />
     </svg>
   );
 }

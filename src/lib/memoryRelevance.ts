@@ -12,7 +12,7 @@ const STOPWORDS = new Set([
   "should", "please", "want", "need", "help", "today", "tomorrow",
 ]);
 
-function tokenize(text: string): Set<string> {
+export function tokenize(text: string): Set<string> {
   return new Set(
     text
       .toLowerCase()

@@ -826,6 +826,80 @@ model ProjectNote {
   updatedAt DateTime @updatedAt
 }
 
+// Knowledge Studio — a standalone, searchable document library. Deliberately
+// a NEW model rather than reusing Attachment: Attachment is a one-off file
+// on a single chat message (messageId required), while a Document is a
+// durable library item with its own lifecycle (collection, archive, retry)
+// independent of any conversation. Original bytes are kept as base64, same
+// storage convention Attachment already uses — no new storage service.
+model DocumentCollection {
+  id        Int        @id @default(autoincrement())
+  userId    String
+  user      User       @relation(fields: [userId], references: [id], onDelete: Cascade)
+  name      String
+  createdAt DateTime   @default(now())
+  documents Document[]
+
+  @@unique([userId, name])
+}
+
+model Document {
+  id            Int                 @id @default(autoincrement())
+  userId        String
+  user          User                @relation(fields: [userId], references: [id], onDelete: Cascade)
+  fileName      String
+  mimeType      String
+  sizeBytes     Int
+  dataBase64    String? // original file bytes, preserved even after processing
+  extractedText String?
+  contentHash   String // sha256 of extracted text (or raw bytes if no text) — the real duplicate-detection key
+  pageCount     Int?
+  status        String              @default("processing") // "processing" | "ready" | "failed"
+  error         String? // set only on status "failed" — never claim success when this is set
+  collectionId  Int?
+  collection    DocumentCollection? @relation(fields: [collectionId], references: [id])
+  archived      Boolean             @default(false)
+  createdAt     DateTime            @default(now())
+  updatedAt     DateTime            @updatedAt
+
+  chunks DocumentChunk[]
+
+  @@index([userId, contentHash])
+  @@index([userId, status])
+}
+
+// One row per chunk of a document's extracted text — the real unit search
+// operates over. embedding is empty ([]) when no embedding model was
+// configured at processing time (see src/lib/documentEmbedding.ts); search
+// then falls back to deterministic keyword overlap instead of silently
+// returning nothing or pretending to be semantic.
+model DocumentChunk {
+  id         Int      @id @default(autoincrement())
+  userId     String
+  user       User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  documentId Int
+  document   Document @relation(fields: [documentId], references: [id], onDelete: Cascade)
+  pageNumber Int? // null when the source format has no real page concept (txt/docx/etc) — never guessed
+  order      Int
+  text       String
+  embedding  Float[] @default([])
+  createdAt  DateTime @default(now())
+
+  @@index([userId, documentId])
+}
+
+// One row per real search the user actually ran — backs the Knowledge
+// dashboard's "Recent searches" figure with a real log instead of a guess.
+model SearchQuery {
+  id           Int      @id @default(autoincrement())
+  userId       String
+  user         User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  query        String
+  resultCount  Int
+  mode         String // "semantic" | "keyword" — honest about which actually ran
+  createdAt    DateTime @default(now())
+}
+
 // Personal Intelligence Graph — a typed edge between two of the user's own
 // entities (goal/subject/topic/memory/task/milestone/interest), letting AIRA
 // surface "how does X connect to Y" instead of treating every record as
@@ -908,6 +982,10 @@ model User {
   projectMilestones        ProjectMilestone[]
   projectTasks             ProjectTask[]
   projectNotes             ProjectNote[]
+  documents                Document[]
+  documentCollections      DocumentCollection[]
+  documentChunks           DocumentChunk[]
+  searchQueries            SearchQuery[]
 
   @@unique([email])
   @@map("user")

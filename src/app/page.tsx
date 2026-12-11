@@ -17,6 +17,7 @@ import SyllabusTab from "@/components/academic/SyllabusTab";
 import ActivitiesPanel from "@/components/ActivitiesPanel";
 import LeaderboardPanel from "@/components/LeaderboardPanel";
 import ProjectsPanel from "@/components/ProjectsPanel";
+import KnowledgeStudioPanel from "@/components/KnowledgeStudioPanel";
 import DiscoverPanel from "@/components/DiscoverPanel";
 import WhatsAppRemindersPanel from "@/components/WhatsAppRemindersPanel";
 import WhatsAppAutoReplyPanel from "@/components/WhatsAppAutoReplyPanel";
@@ -36,6 +37,7 @@ const SECTION_TITLES: Record<Section, string> = {
   activities: "Recent Activities",
   leaderboard: "Leaderboard",
   projects: "Project Mentor",
+  knowledge: "Knowledge Studio",
   whatsapp: "WhatsApp Reminders",
   settings: "Settings",
 };
@@ -51,6 +53,7 @@ const SECTION_SUBTITLES: Partial<Record<Section, string>> = {
   activities: "A log of what you've studied and logged recently.",
   leaderboard: "Weekly, monthly and all-time rankings for members who opt in.",
   projects: "Turn ideas into real projects, track milestones and tasks, and get AI-powered development help.",
+  knowledge: "Upload documents and search them by meaning, with real source citations.",
   whatsapp: "Connection status and delivery history.",
   settings: "Voice, appearance, memory and account preferences.",
 };
@@ -201,6 +204,7 @@ export default function Home() {
               {section === "activities" && <ActivitiesPanel />}
               {section === "leaderboard" && <LeaderboardPanel />}
               {section === "projects" && <ProjectsPanel />}
+              {section === "knowledge" && <KnowledgeStudioPanel />}
               {section === "whatsapp" && (
                 <div className="space-y-10">
                   <WhatsAppRemindersPanel />

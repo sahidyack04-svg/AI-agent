@@ -32,6 +32,9 @@ import { generateAssessmentForUser } from "@/lib/assessmentGeneration";
 import { generateStudyPlan } from "@/lib/studyPlan";
 import { evaluateFormula } from "@/lib/mathVerify";
 import { getRelevantConnections, ENTITY_TYPES, type EntityType } from "@/lib/intelligenceGraph";
+import { searchDocuments } from "@/lib/knowledgeSearch";
+import { nearbyPlaces, localNews, forwardGeocode, haversineKm, NEARBY_CATEGORIES, type NearbyCategory } from "@/lib/location";
+import { describeWeatherCode } from "@/lib/weather";
 import {
   getProjectsWithProgress,
   getProjectDetails,
@@ -890,6 +893,148 @@ export function createAiraTools(userId: string) {
       }),
   });
 
+  // --- Knowledge Studio -------------------------------------------------
+  // Read-only — there is no upload tool (the user picks files through the
+  // UI, never the model) and no delete tool, same rule as everywhere else
+  // in this file.
+
+  const getDocumentsTool = tool({
+    description: "Get the user's real uploaded documents (Knowledge Studio library) with their processing status. Call this before claiming a document exists or has finished processing.",
+    inputSchema: z.object({ status: z.enum(["processing", "ready", "failed"]).optional() }),
+    execute: async ({ status }) => {
+      const documents = await prisma.document.findMany({
+        where: { userId, archived: false, ...(status ? { status } : {}) },
+        orderBy: { createdAt: "desc" },
+        select: { id: true, fileName: true, status: true, error: true, pageCount: true, createdAt: true },
+        take: 30,
+      });
+      return { documents: documents.map((d) => ({ ...d, createdAt: d.createdAt.toISOString() })) };
+    },
+  });
+
+  const searchDocumentsTool = tool({
+    description:
+      "Search the user's real uploaded documents for passages relevant to a query, with document name + page number citations for every result. Use this before answering any question about uploaded files, summarizing them, or comparing them — never invent document content or a citation. If results are empty, say plainly that nothing relevant was found rather than guessing.",
+    inputSchema: z.object({
+      query: z.string(),
+      documentId: z.number().optional().describe("Real document id from get_documents — omit to search across all the user's ready documents."),
+      limit: z.number().min(1).max(15).default(8),
+    }),
+    execute: async ({ query, documentId, limit }) => {
+      const result = await searchDocuments(userId, query, { documentId, limit });
+      return {
+        mode: result.mode,
+        note: result.mode === "keyword" ? "Keyword match used (semantic search isn't configured right now) — results are less precise." : "Semantic match used.",
+        results: result.results,
+      };
+    },
+  });
+
+  const getDocumentChunksTool = tool({
+    description:
+      "Get a real document's content in order (sequential chunks, each with its real page number), for summarizing or comparing a whole document rather than just the top search matches. The documentId MUST come from a prior get_documents call.",
+    inputSchema: z.object({ documentId: z.number(), maxChunks: z.number().min(1).max(30).default(15) }),
+    execute: async ({ documentId, maxChunks }) => {
+      const document = await prisma.document.findFirst({ where: { id: documentId, userId } });
+      if (!document) return { ok: false, error: "No document with that id exists." };
+      if (document.status !== "ready") return { ok: false, error: `This document's status is "${document.status}", not ready — it hasn't been fully processed.` };
+      const chunks = await prisma.documentChunk.findMany({ where: { documentId, userId }, orderBy: { order: "asc" }, take: maxChunks, select: { pageNumber: true, order: true, text: true } });
+      return { ok: true, fileName: document.fileName, pageCount: document.pageCount, chunks };
+    },
+  });
+
+  // --- Location Intelligence ----------------------------------------------
+  // All read-only, all real/free data sources (Open-Meteo, OpenStreetMap
+  // Nominatim/Overpass, Google News RSS) — never a fabricated place,
+  // distance, or headline. Raw lat/lon are used internally here but never
+  // echoed back verbatim in a tool's text result.
+
+  const getLocationTool = tool({
+    description: "Get the user's saved location (place label only, never raw coordinates) and whether precise location is set. Call this before answering any location-dependent question.",
+    inputSchema: z.object({}),
+    execute: async () => {
+      const settings = await prisma.settings.findUnique({ where: { userId } });
+      return {
+        hasLocation: Boolean(settings?.latitude && settings?.longitude),
+        locationLabel: settings?.locationLabel ?? null,
+        timezone: settings?.timezone ?? null,
+      };
+    },
+  });
+
+  const getLocalWeatherTool = tool({
+    description: "Get the user's REAL current weather and 5-day forecast from their saved location (Open-Meteo). Never invent a temperature or forecast. If no location is set, say so and ask for a city.",
+    inputSchema: z.object({}),
+    execute: async () => {
+      const settings = await prisma.settings.findUnique({ where: { userId } });
+      if (!settings?.latitude || !settings?.longitude) return { ok: false, error: "No location is set for this user yet." };
+      try {
+        const url = new URL("https://api.open-meteo.com/v1/forecast");
+        url.searchParams.set("latitude", String(settings.latitude));
+        url.searchParams.set("longitude", String(settings.longitude));
+        url.searchParams.set("current", "temperature_2m,relative_humidity_2m,weather_code,wind_speed_10m");
+        url.searchParams.set("daily", "temperature_2m_max,temperature_2m_min,weather_code");
+        url.searchParams.set("timezone", "auto");
+        url.searchParams.set("forecast_days", "5");
+        const res = await fetch(url, { signal: AbortSignal.timeout(8000) });
+        if (!res.ok) return { ok: false, error: "Weather service didn't respond — say it's temporarily unavailable rather than guessing." };
+        const data = await res.json();
+        return {
+          ok: true,
+          locationLabel: settings.locationLabel,
+          currentTemperatureC: data.current.temperature_2m,
+          currentConditions: describeWeatherCode(data.current.weather_code),
+          humidityPercent: data.current.relative_humidity_2m,
+          windSpeedKmh: data.current.wind_speed_10m,
+          forecast: data.daily.time.map((date: string, i: number) => ({
+            date,
+            highC: data.daily.temperature_2m_max[i],
+            lowC: data.daily.temperature_2m_min[i],
+            conditions: describeWeatherCode(data.daily.weather_code[i]),
+          })),
+        };
+      } catch {
+        return { ok: false, error: "Couldn't reach the weather service right now." };
+      }
+    },
+  });
+
+  const getNearbyPlacesTool = tool({
+    description: "Find REAL nearby schools, libraries, hospitals, shops, restaurants, or parks (OpenStreetMap) within 5km of the user's saved location, with real distances. Returns an empty list rather than inventing a place when nothing is found.",
+    inputSchema: z.object({ category: z.enum(NEARBY_CATEGORIES as unknown as [NearbyCategory, ...NearbyCategory[]]) }),
+    execute: async ({ category }) => {
+      const settings = await prisma.settings.findUnique({ where: { userId } });
+      if (!settings?.latitude || !settings?.longitude) return { ok: false, error: "No location is set for this user yet." };
+      const places = await nearbyPlaces(settings.latitude, settings.longitude, category);
+      return { ok: true, places };
+    },
+  });
+
+  const getLocalNewsTool = tool({
+    description: "Get REAL recent news headlines for the user's saved area (Google News RSS, scoped to their location label). Never invent a headline. Returns an empty list if no location is set or the lookup fails.",
+    inputSchema: z.object({}),
+    execute: async () => {
+      const settings = await prisma.settings.findUnique({ where: { userId } });
+      if (!settings?.locationLabel) return { ok: false, error: "No location is set for this user yet." };
+      const items = await localNews(settings.locationLabel);
+      return { ok: true, locationLabel: settings.locationLabel, items };
+    },
+  });
+
+  const getDistanceToTool = tool({
+    description:
+      "Get the REAL approximate straight-line distance (never driving time/directions — say so if asked) from the user's saved location to a named place, by geocoding the place name. Returns found:false rather than guessing when the place can't be resolved.",
+    inputSchema: z.object({ placeName: z.string() }),
+    execute: async ({ placeName }) => {
+      const settings = await prisma.settings.findUnique({ where: { userId } });
+      if (!settings?.latitude || !settings?.longitude) return { ok: false, error: "No location is set for this user yet." };
+      const target = await forwardGeocode(placeName);
+      if (!target) return { ok: true, found: false, message: `Couldn't find a real location matching "${placeName}".` };
+      const distanceKm = Math.round(haversineKm(settings.latitude, settings.longitude, target.lat, target.lon) * 10) / 10;
+      return { ok: true, found: true, place: target.label, distanceKm, note: "Approximate straight-line distance, not driving distance." };
+    },
+  });
+
   return {
     get_tasks: getTasksTool,
     get_reminders: getRemindersTool,
@@ -934,6 +1079,14 @@ export function createAiraTools(userId: string) {
     create_project_task: createProjectTaskTool,
     update_project_task: updateProjectTaskTool,
     add_project_note: addProjectNoteTool,
+    get_documents: getDocumentsTool,
+    search_documents: searchDocumentsTool,
+    get_document_chunks: getDocumentChunksTool,
+    get_location: getLocationTool,
+    get_local_weather: getLocalWeatherTool,
+    get_nearby_places: getNearbyPlacesTool,
+    get_local_news: getLocalNewsTool,
+    get_distance_to: getDistanceToTool,
   };
 }
 

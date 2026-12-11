@@ -15,6 +15,7 @@ import ReadingJourneyPanel from "@/components/dashboard/ReadingJourneyPanel";
 import PersonalInsightsCard from "@/components/dashboard/PersonalInsightsCard";
 import ConnectionsPanel from "@/components/dashboard/ConnectionsPanel";
 import ProjectsOverviewPanel from "@/components/dashboard/ProjectsOverviewPanel";
+import KnowledgeOverviewPanel from "@/components/dashboard/KnowledgeOverviewPanel";
 import GoalsPanel from "@/components/dashboard/GoalsPanel";
 import SyllabusPreviewPanel from "@/components/dashboard/SyllabusPreviewPanel";
 import AcademicPreviewPanel from "@/components/dashboard/AcademicPreviewPanel";
@@ -238,6 +239,9 @@ export default function Dashboard({
 
       {/* 7c2. Projects — active projects, blockers, upcoming milestones, recommended next step */}
       <ProjectsOverviewPanel onOpen={() => onNavigate("projects")} />
+
+      {/* 7c3. Knowledge Studio — document library status, recent uploads, recent searches */}
+      <KnowledgeOverviewPanel onOpen={() => onNavigate("knowledge")} />
 
       {/* 7d. Leaderboard preview */}
       <LeaderboardPreviewPanel onOpen={() => onNavigate("leaderboard")} />

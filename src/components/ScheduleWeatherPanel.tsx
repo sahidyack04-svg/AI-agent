@@ -193,10 +193,30 @@ function WeatherPanel() {
       (pos) => {
         const { latitude, longitude } = pos.coords;
         update({ latitude, longitude });
+        // Resolves a real place name (city/state/country) for this
+        // coordinate via free reverse geocoding — used by Location
+        // Intelligence (local news, distance, AIRA's answers) and shown
+        // next to the weather above. Best-effort: weather itself already
+        // works from latitude/longitude alone even if this fails.
+        fetch("/api/location/resolve", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ lat: latitude, lon: longitude }),
+        })
+          .then((r) => r.json())
+          .then((d) => {
+            if (d.resolved) update({ locationLabel: d.location.label });
+          })
+          .catch(() => {});
       },
       () => setError("Location permission denied. Enable it in your browser to see real weather."),
       { timeout: 10000 },
     );
+  }
+
+  function removeLocation() {
+    update({ latitude: null, longitude: null, locationLabel: null });
+    setWeather(null);
   }
 
   if (settings.latitude == null || settings.longitude == null) {
@@ -232,6 +252,15 @@ function WeatherPanel() {
             <p className="text-muted">{Math.round(weather.daily.temperature_2m_min[i])}°</p>
           </div>
         ))}
+      </div>
+      <div className="flex items-center justify-center gap-4 text-xs text-muted">
+        {settings.locationLabel && <span>{settings.locationLabel}</span>}
+        <button onClick={requestLocation} className="font-medium text-deep-sage hover:underline">
+          Update location
+        </button>
+        <button onClick={removeLocation} className="hover:text-red-500">
+          Remove location
+        </button>
       </div>
     </div>
   );
