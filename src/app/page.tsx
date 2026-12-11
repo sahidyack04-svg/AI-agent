@@ -18,6 +18,10 @@ import ActivitiesPanel from "@/components/ActivitiesPanel";
 import LeaderboardPanel from "@/components/LeaderboardPanel";
 import ProjectsPanel from "@/components/ProjectsPanel";
 import KnowledgeStudioPanel from "@/components/KnowledgeStudioPanel";
+import FocusPanel from "@/components/FocusPanel";
+import DecisionsPanel from "@/components/DecisionsPanel";
+import SkillsPanel from "@/components/SkillsPanel";
+import WeeklyReviewPanel from "@/components/WeeklyReviewPanel";
 import DiscoverPanel from "@/components/DiscoverPanel";
 import WhatsAppRemindersPanel from "@/components/WhatsAppRemindersPanel";
 import WhatsAppAutoReplyPanel from "@/components/WhatsAppAutoReplyPanel";
@@ -38,6 +42,10 @@ const SECTION_TITLES: Record<Section, string> = {
   leaderboard: "Leaderboard",
   projects: "Project Mentor",
   knowledge: "Knowledge Studio",
+  focus: "Focus",
+  decisions: "Decisions",
+  skills: "Skills & Growth",
+  "weekly-review": "Weekly Review",
   whatsapp: "WhatsApp Reminders",
   settings: "Settings",
 };
@@ -54,6 +62,10 @@ const SECTION_SUBTITLES: Partial<Record<Section, string>> = {
   leaderboard: "Weekly, monthly and all-time rankings for members who opt in.",
   projects: "Turn ideas into real projects, track milestones and tasks, and get AI-powered development help.",
   knowledge: "Upload documents and search them by meaning, with real source citations.",
+  focus: "Timed focus sessions, breaks, and your real daily/weekly focus totals.",
+  decisions: "A record of decisions AIRA has helped you think through.",
+  skills: "Skills you're developing, with real logged activities and resources.",
+  "weekly-review": "A real, regenerable summary of your week — add your own notes any time.",
   whatsapp: "Connection status and delivery history.",
   settings: "Voice, appearance, memory and account preferences.",
 };
@@ -205,6 +217,10 @@ export default function Home() {
               {section === "leaderboard" && <LeaderboardPanel />}
               {section === "projects" && <ProjectsPanel />}
               {section === "knowledge" && <KnowledgeStudioPanel />}
+              {section === "focus" && <FocusPanel />}
+              {section === "decisions" && <DecisionsPanel />}
+              {section === "skills" && <SkillsPanel />}
+              {section === "weekly-review" && <WeeklyReviewPanel />}
               {section === "whatsapp" && (
                 <div className="space-y-10">
                   <WhatsAppRemindersPanel />

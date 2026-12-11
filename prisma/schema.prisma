@@ -399,6 +399,8 @@ model DailyTask {
   dependsOnTaskId Int?
   dependsOnTask   DailyTask?  @relation("TaskDependency", fields: [dependsOnTaskId], references: [id])
   blockedTasks    DailyTask[] @relation("TaskDependency")
+
+  focusSessions FocusSession[]
 }
 
 model Goal {
@@ -558,6 +560,11 @@ model Settings {
   // single connected phone number, not one per app user, so exactly one AIRA
   // account can ever be "the account owner" for this feature.
   whatsappAutoReplyEnabled Boolean @default(false)
+
+  // Life OS — Daily Intelligence Briefing customization. Comma-separated
+  // section keys (same convention as enabledReminderCategories); null/empty
+  // means every section shows.
+  briefingSections String?
 }
 
 // Phase 10 — contacts explicitly approved by the WhatsApp account owner
@@ -806,6 +813,8 @@ model ProjectTask {
   dependsOnTaskId Int?
   dependsOnTask   ProjectTask?  @relation("ProjectTaskDependency", fields: [dependsOnTaskId], references: [id])
   blockedTasks    ProjectTask[] @relation("ProjectTaskDependency")
+
+  focusSessions FocusSession[]
 }
 
 // Project memory — technical decisions, architecture notes, and known
@@ -900,6 +909,133 @@ model SearchQuery {
   createdAt    DateTime @default(now())
 }
 
+// Adaptive Focus Intelligence — a real, timed focus session, optionally
+// linked to one real task. One active session per user at a time (enforced
+// in src/lib/focusSessions.ts, not here) — never silently judges a short or
+// abandoned session; status is a plain fact, not a score.
+model FocusSession {
+  id              Int       @id @default(autoincrement())
+  userId          String
+  user            User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  taskId          Int?
+  task            DailyTask? @relation(fields: [taskId], references: [id])
+  projectTaskId   Int?
+  projectTask     ProjectTask? @relation(fields: [projectTaskId], references: [id])
+  plannedMinutes  Int
+  actualMinutes   Int? // set only when the session ends — real elapsed time, never estimated
+  status          String    @default("active") // "active" | "completed" | "stopped"
+  distractionNotes String? // the user's own note, never an AI judgment
+  startedAt       DateTime  @default(now())
+  endedAt         DateTime?
+
+  @@index([userId, status])
+}
+
+// Personal Decision Assistant — a record of one decision-support
+// conversation: the question, the real options considered, and (once the
+// user actually decides) what they chose. finalChoice is set ONLY by the
+// user, never inferred — AIRA's recommendation and the user's real choice
+// are always kept as two distinct fields so one is never mistaken for fact.
+model Decision {
+  id                    Int       @id @default(autoincrement())
+  userId                String
+  user                  User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  question              String
+  options               String // JSON array of option labels
+  prioritiesConsidered  String?
+  recommendation        String? // AIRA's reasoned suggestion — always advice, never presented as fact
+  missingInfo           String?
+  finalChoice           String? // set only when the user says what they actually decided
+  status                String    @default("open") // "open" | "decided"
+  createdAt             DateTime  @default(now())
+  updatedAt             DateTime  @updatedAt
+}
+
+// Weekly Personal Review — one row per user per calendar week, holding
+// AIRA's real-data narrative (regenerable any time, never fabricated) plus
+// the user's own corrections/annotations, which are never overwritten by a
+// later regeneration.
+model WeeklyReview {
+  id               Int      @id @default(autoincrement())
+  userId           String
+  user             User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  weekStartDateKey String // "YYYY-MM-DD", the Monday of that week
+  summary          String // AIRA's generated narrative from real data
+  userCorrections  String? // the user's own notes/corrections — preserved across regeneration
+  createdAt        DateTime @default(now())
+  updatedAt        DateTime @updatedAt
+
+  @@unique([userId, weekStartDateKey])
+}
+
+// Skills & Growth Tracker — a skill the user is deliberately developing.
+// Status never implies mastery was verified; "achieved_milestone" is a
+// user-set marker for their own real progress, not an AI claim.
+model Skill {
+  id          Int      @id @default(autoincrement())
+  userId      String
+  user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  name        String
+  category    String?
+  status      String   @default("active") // "active" | "paused" | "achieved_milestone"
+  targetLevel String? // the user's own description of what "good enough" looks like for them
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  activities SkillActivity[]
+  resources  SkillResource[]
+
+  @@unique([userId, name])
+}
+
+model SkillActivity {
+  id          Int      @id @default(autoincrement())
+  userId      String
+  user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  skillId     Int
+  skill       Skill    @relation(fields: [skillId], references: [id], onDelete: Cascade)
+  title       String
+  kind        String   @default("practice") // "learning_plan" | "practice" | "project" | "review"
+  minutes     Int?
+  notes       String?
+  completedAt DateTime @default(now())
+}
+
+model SkillResource {
+  id        Int      @id @default(autoincrement())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  skillId   Int
+  skill     Skill    @relation(fields: [skillId], references: [id], onDelete: Cascade)
+  title     String
+  url       String?
+  notes     String?
+  createdAt DateTime @default(now())
+}
+
+// Context-to-Action Engine — a persisted, dismissible suggestion derived
+// from signals OTHER systems already computed (weak topics, stale projects,
+// zero-milestone goals, unlinked documents) — this table never runs its own
+// recommendation logic, only wraps and tracks. The unique constraint is the
+// real "never repeat a dismissed suggestion" guarantee, same pattern as
+// IntelligenceLink's rejection handling: once responded to, a suggestion for
+// that exact (kind, source) is never recreated.
+model SuggestedAction {
+  id          Int       @id @default(autoincrement())
+  userId      String
+  user        User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  kind        String
+  sourceType  String?
+  sourceId    Int?
+  title       String
+  reason      String // grounded in real, cited data — never a generic nudge
+  status      String    @default("pending") // "pending" | "accepted" | "dismissed"
+  createdAt   DateTime  @default(now())
+  respondedAt DateTime?
+
+  @@unique([userId, kind, sourceType, sourceId])
+}
+
 // Personal Intelligence Graph — a typed edge between two of the user's own
 // entities (goal/subject/topic/memory/task/milestone/interest), letting AIRA
 // surface "how does X connect to Y" instead of treating every record as
@@ -986,6 +1122,13 @@ model User {
   documentCollections      DocumentCollection[]
   documentChunks           DocumentChunk[]
   searchQueries            SearchQuery[]
+  focusSessions            FocusSession[]
+  decisions                Decision[]
+  weeklyReviews            WeeklyReview[]
+  skills                   Skill[]
+  skillActivities          SkillActivity[]
+  skillResources           SkillResource[]
+  suggestedActions         SuggestedAction[]
 
   @@unique([email])
   @@map("user")

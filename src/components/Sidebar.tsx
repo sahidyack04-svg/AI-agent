@@ -15,6 +15,10 @@ export type Section =
   | "leaderboard"
   | "projects"
   | "knowledge"
+  | "focus"
+  | "decisions"
+  | "skills"
+  | "weekly-review"
   | "whatsapp"
   | "settings";
 
@@ -44,6 +48,15 @@ const GROUPS: { label: string; items: NavItem[] }[] = [
     items: [
       { id: "projects", label: "Project Mentor", icon: <ProjectIcon /> },
       { id: "knowledge", label: "Knowledge Studio", icon: <KnowledgeIcon /> },
+    ],
+  },
+  {
+    label: "Life OS",
+    items: [
+      { id: "focus", label: "Focus", icon: <FocusIcon /> },
+      { id: "skills", label: "Skills & Growth", icon: <SkillIcon /> },
+      { id: "decisions", label: "Decisions", icon: <DecisionIcon /> },
+      { id: "weekly-review", label: "Weekly Review", icon: <ReviewIcon /> },
     ],
   },
   {
@@ -278,6 +291,39 @@ function KnowledgeIcon() {
     <svg {...iconProps()}>
       <path d="M4 6.5A2.5 2.5 0 0 1 6.5 4H11v16H6.5A2.5 2.5 0 0 0 4 22.5v-16Z" />
       <path d="M20 6.5A2.5 2.5 0 0 0 17.5 4H13v16h4.5a2.5 2.5 0 0 1 2.5 2.5v-16Z" />
+    </svg>
+  );
+}
+function FocusIcon() {
+  return (
+    <svg {...iconProps()}>
+      <circle cx="12" cy="12" r="8" />
+      <circle cx="12" cy="12" r="3" />
+    </svg>
+  );
+}
+function SkillIcon() {
+  return (
+    <svg {...iconProps()}>
+      <path d="M12 2 9 7l-5 .7 3.6 3.5L6.8 16 12 13.3 17.2 16l-.8-4.8L20 7.7 15 7Z" strokeLinejoin="round" />
+    </svg>
+  );
+}
+function DecisionIcon() {
+  return (
+    <svg {...iconProps()}>
+      <path d="M12 3v4" strokeLinecap="round" />
+      <path d="M12 7 5 19h14L12 7Z" strokeLinejoin="round" />
+      <path d="M9 19v0M15 19v0" strokeLinecap="round" />
+    </svg>
+  );
+}
+function ReviewIcon() {
+  return (
+    <svg {...iconProps()}>
+      <path d="M3 12a9 9 0 1 0 3-6.7" strokeLinecap="round" />
+      <path d="M3 4v4h4" strokeLinecap="round" strokeLinejoin="round" />
+      <path d="M12 8v4l3 2" strokeLinecap="round" strokeLinejoin="round" />
     </svg>
   );
 }

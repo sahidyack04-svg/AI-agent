@@ -16,6 +16,8 @@ import PersonalInsightsCard from "@/components/dashboard/PersonalInsightsCard";
 import ConnectionsPanel from "@/components/dashboard/ConnectionsPanel";
 import ProjectsOverviewPanel from "@/components/dashboard/ProjectsOverviewPanel";
 import KnowledgeOverviewPanel from "@/components/dashboard/KnowledgeOverviewPanel";
+import DailyBriefingPanel from "@/components/dashboard/DailyBriefingPanel";
+import SuggestedActionsPanel from "@/components/dashboard/SuggestedActionsPanel";
 import GoalsPanel from "@/components/dashboard/GoalsPanel";
 import SyllabusPreviewPanel from "@/components/dashboard/SyllabusPreviewPanel";
 import AcademicPreviewPanel from "@/components/dashboard/AcademicPreviewPanel";
@@ -179,6 +181,12 @@ export default function Dashboard({
           </div>
         )}
       </div>
+
+      {/* 1b. Daily Intelligence Briefing — unified real signals, customizable in Settings */}
+      <DailyBriefingPanel />
+
+      {/* 1c. Suggested actions — real, dismissible nudges grounded in actual signals */}
+      <SuggestedActionsPanel onNavigate={onNavigate} />
 
       {/* 2. Today's reminders */}
       <TodaysRemindersCard reminders={reminders} onOpen={() => onNavigate("whatsapp")} />

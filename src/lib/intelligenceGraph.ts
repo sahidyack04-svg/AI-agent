@@ -24,6 +24,8 @@ export const ENTITY_TYPES = [
   "project_milestone",
   "project_task",
   "document",
+  "decision",
+  "skill",
 ] as const;
 export type EntityType = (typeof ENTITY_TYPES)[number];
 
@@ -104,6 +106,14 @@ async function resolveNode(userId: string, type: EntityType, id: number): Promis
     case "document": {
       const row = await prisma.document.findFirst({ where: { id, userId }, select: { fileName: true } });
       return row ? { type, id, label: row.fileName } : null;
+    }
+    case "decision": {
+      const row = await prisma.decision.findFirst({ where: { id, userId }, select: { question: true } });
+      return row ? { type, id, label: row.question } : null;
+    }
+    case "skill": {
+      const row = await prisma.skill.findFirst({ where: { id, userId }, select: { name: true } });
+      return row ? { type, id, label: row.name } : null;
     }
     default:
       return null;
@@ -237,7 +247,7 @@ type Candidate = { sourceType: EntityType; sourceId: number; targetType: EntityT
  * the user's past dismissal), and "confirmed" ones are left untouched.
  */
 export async function inferLinks(userId: string): Promise<{ created: number; refreshed: number; consideredPairs: number }> {
-  const [goals, subjects, interests, memories, projects, documents] = await Promise.all([
+  const [goals, subjects, interests, memories, projects, documents, decisions, skills] = await Promise.all([
     prisma.goal.findMany({ where: { userId, status: "active" }, select: { id: true, title: true, description: true } }),
     prisma.subject.findMany({ where: { userId, confirmed: true }, select: { id: true, name: true } }),
     prisma.interest.findMany({ where: { userId }, select: { id: true, label: true } }),
@@ -247,6 +257,8 @@ export async function inferLinks(userId: string): Promise<{ created: number; ref
       select: { id: true, name: true, description: true, objective: true, expectedOutcome: true, technologies: true },
     }),
     prisma.document.findMany({ where: { userId, status: "ready", archived: false }, select: { id: true, fileName: true, extractedText: true } }),
+    prisma.decision.findMany({ where: { userId }, select: { id: true, question: true, options: true, prioritiesConsidered: true } }),
+    prisma.skill.findMany({ where: { userId, status: { not: "paused" } }, select: { id: true, name: true, category: true, targetLevel: true } }),
   ]);
 
   const candidates: Candidate[] = [];
@@ -428,6 +440,51 @@ export async function inferLinks(userId: string): Promise<{ created: number; ref
           reason: `Memory "${memory.label}" mentions the document "${document.fileName}".`,
           confidence: 0.6,
         });
+      }
+    }
+  }
+
+  // Decision <-> goal/subject/project — same deterministic word-match rule.
+  for (const decision of decisions) {
+    const decisionText = `${decision.question} ${decision.prioritiesConsidered ?? ""} ${decision.options}`;
+    for (const goal of goals) {
+      if (containsWholeWord(decisionText, goal.title)) {
+        candidates.push({ sourceType: "decision", sourceId: decision.id, targetType: "goal", targetId: goal.id, reason: `Decision "${decision.question}" mentions the goal "${goal.title}".`, confidence: 0.6 });
+      }
+    }
+    for (const subject of subjects) {
+      if (containsWholeWord(decisionText, subject.name)) {
+        candidates.push({ sourceType: "decision", sourceId: decision.id, targetType: "subject", targetId: subject.id, reason: `Decision "${decision.question}" mentions the subject "${subject.name}".`, confidence: 0.55 });
+      }
+    }
+    for (const project of projects) {
+      if (containsWholeWord(decisionText, project.name)) {
+        candidates.push({ sourceType: "decision", sourceId: decision.id, targetType: "project", targetId: project.id, reason: `Decision "${decision.question}" mentions the project "${project.name}".`, confidence: 0.6 });
+      }
+    }
+  }
+
+  // Skill <-> goal/subject/project/interest — same deterministic word-match rule.
+  for (const skill of skills) {
+    const skillText = `${skill.name} ${skill.category ?? ""} ${skill.targetLevel ?? ""}`;
+    for (const goal of goals) {
+      if (containsWholeWord(skillText, goal.title)) {
+        candidates.push({ sourceType: "skill", sourceId: skill.id, targetType: "goal", targetId: goal.id, reason: `Skill "${skill.name}" relates to the goal "${goal.title}".`, confidence: 0.55 });
+      }
+    }
+    for (const subject of subjects) {
+      if (containsWholeWord(skillText, subject.name)) {
+        candidates.push({ sourceType: "skill", sourceId: skill.id, targetType: "subject", targetId: subject.id, reason: `Skill "${skill.name}" relates to the subject "${subject.name}".`, confidence: 0.55 });
+      }
+    }
+    for (const project of projects) {
+      if (containsWholeWord(skillText, project.name)) {
+        candidates.push({ sourceType: "skill", sourceId: skill.id, targetType: "project", targetId: project.id, reason: `Skill "${skill.name}" relates to the project "${project.name}".`, confidence: 0.55 });
+      }
+    }
+    for (const interest of interests) {
+      if (containsWholeWord(skillText, interest.label)) {
+        candidates.push({ sourceType: "skill", sourceId: skill.id, targetType: "interest", targetId: interest.id, reason: `Skill "${skill.name}" relates to the interest "${interest.label}".`, confidence: 0.5 });
       }
     }
   }

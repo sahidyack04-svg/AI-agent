@@ -224,6 +224,7 @@ async function handlePut(req: Request): Promise<Response> {
     "timezone",
     "leaderboardOptIn",
     "realtimeVoiceEnabled",
+    "briefingSections",
   ] as const;
 
   const EXPLANATION_STYLES = ["simple", "detailed", "balanced"];

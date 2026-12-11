@@ -51,6 +51,7 @@ export type Settings = {
   timezone: string | null;
   leaderboardOptIn: boolean;
   realtimeVoiceEnabled: boolean;
+  briefingSections: string | null;
 };
 
 const DEFAULTS: Settings = {
@@ -102,6 +103,7 @@ const DEFAULTS: Settings = {
   timezone: null,
   leaderboardOptIn: false,
   realtimeVoiceEnabled: false,
+  briefingSections: null,
 };
 
 // Every useSettings() call shares this module-scoped store instead of fetching

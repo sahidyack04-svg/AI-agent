@@ -34,6 +34,12 @@ import * as intelligenceGraph from "./tests/intelligence-graph.test";
 import * as projectMentor from "./tests/project-mentor.test";
 import * as knowledgeStudio from "./tests/knowledge-studio.test";
 import * as locationIntelligence from "./tests/location-intelligence.test";
+import * as focusSessions from "./tests/focus-sessions.test";
+import * as decisions from "./tests/decisions.test";
+import * as weeklyReview from "./tests/weekly-review.test";
+import * as skills from "./tests/skills.test";
+import * as suggestedActions from "./tests/suggested-actions.test";
+import * as dailyBriefing from "./tests/daily-briefing.test";
 import { setupTestUsers, teardownTestUsers } from "./tests/testUsers";
 
 type TestFn = () => void | Promise<void>;
@@ -84,6 +90,12 @@ async function main() {
   projectMentor.run(harness);
   knowledgeStudio.run(harness);
   locationIntelligence.run(harness);
+  focusSessions.run(harness);
+  decisions.run(harness);
+  weeklyReview.run(harness);
+  skills.run(harness);
+  suggestedActions.run(harness);
+  dailyBriefing.run(harness);
 
   for (const { name, fn } of queue) {
     try {

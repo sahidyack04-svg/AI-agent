@@ -2,7 +2,7 @@ import { prisma } from "@/lib/db";
 import { userDateKey } from "@/lib/dateKey";
 
 export type LeaderboardEventKind = "task_completed" | "study_session" | "learning_activity" | "goal_completed";
-export type LeaderboardSourceType = "DailyTask" | "StudyLog" | "Milestone" | "Assessment";
+export type LeaderboardSourceType = "DailyTask" | "StudyLog" | "Milestone" | "Assessment" | "FocusSession";
 
 // The ONE place point values are decided — configurable here, documented in
 // the Phase 8 final report. Changing a value only affects events awarded

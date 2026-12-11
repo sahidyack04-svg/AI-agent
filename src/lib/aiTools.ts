@@ -19,6 +19,7 @@ import { z } from "zod";
 import { prisma } from "@/lib/db";
 import { localDateKey, parseDateKey, startOfLocalDay } from "@/lib/dateKey";
 import { resolveRelativeDate } from "@/lib/relativeDay";
+import { getUpcomingDeadlines } from "@/lib/deadlines";
 import { upsertMemory } from "@/lib/memoryStore";
 import { getGoalsWithProgress } from "@/lib/goals";
 import { recordQualifyingActivity } from "@/lib/streaks";
@@ -35,6 +36,12 @@ import { getRelevantConnections, ENTITY_TYPES, type EntityType } from "@/lib/int
 import { searchDocuments } from "@/lib/knowledgeSearch";
 import { nearbyPlaces, localNews, forwardGeocode, haversineKm, NEARBY_CATEGORIES, type NearbyCategory } from "@/lib/location";
 import { describeWeatherCode } from "@/lib/weather";
+import { buildDailyBriefing } from "@/lib/dailyBriefing";
+import { startFocusSession, endFocusSession, getFocusProgress } from "@/lib/focusSessions";
+import { createDecision, updateDecision, getDecisions, getDecisionDetails } from "@/lib/decisions";
+import { generateWeeklyReview, weekStartOf } from "@/lib/weeklyReview";
+import { createSkill, addSkillActivity, addSkillResource, getSkillsWithProgress, getSkillDetails, SKILL_ACTIVITY_KINDS, type SkillActivityKind } from "@/lib/skills";
+import { getPendingSuggestions } from "@/lib/suggestedActions";
 import {
   getProjectsWithProgress,
   getProjectDetails,
@@ -420,38 +427,7 @@ export function createAiraTools(userId: string) {
     description: "Get a unified view of real upcoming deadlines: tasks with a due time, scheduled reminders, and goal/milestone target dates. Never invents a deadline that isn't actually stored.",
     inputSchema: z.object({ withinDays: z.number().min(1).max(90).default(14) }),
     execute: async ({ withinDays }) => {
-      const now = new Date();
-      const horizon = new Date(now.getTime() + withinDays * 86_400_000);
-
-      const [tasks, reminders, goals, milestones] = await Promise.all([
-        prisma.dailyTask.findMany({
-          where: { userId, status: { in: ["todo", "in_progress"] }, date: { lte: horizon } },
-          select: { id: true, title: true, date: true, dueTime: true },
-          take: 20,
-        }),
-        prisma.reminder.findMany({
-          where: { userId, status: "scheduled", dueAt: { lte: horizon } },
-          select: { id: true, text: true, dueAt: true },
-          take: 20,
-        }),
-        prisma.goal.findMany({
-          where: { userId, status: "active", targetDate: { not: null, lte: horizon } },
-          select: { id: true, title: true, targetDate: true },
-          take: 10,
-        }),
-        prisma.milestone.findMany({
-          where: { userId, status: "pending", targetDate: { not: null, lte: horizon } },
-          select: { id: true, title: true, targetDate: true, goal: { select: { title: true } } },
-          take: 10,
-        }),
-      ]);
-
-      return {
-        tasks: tasks.map((t) => ({ id: t.id, title: t.title, date: t.date.toISOString().slice(0, 10), dueTime: t.dueTime })),
-        reminders: reminders.map((r) => ({ id: r.id, text: r.text, dueAt: r.dueAt.toISOString() })),
-        goals: goals.map((g) => ({ id: g.id, title: g.title, targetDate: g.targetDate?.toISOString().slice(0, 10) })),
-        milestones: milestones.map((m) => ({ id: m.id, title: m.title, goalTitle: m.goal.title, targetDate: m.targetDate?.toISOString().slice(0, 10) })),
-      };
+      return getUpcomingDeadlines(userId, withinDays);
     },
   });
 
@@ -1035,6 +1011,189 @@ export function createAiraTools(userId: string) {
     },
   });
 
+  // --- Daily Intelligence Briefing ---------------------------------------
+
+  const getDailyBriefingTool = tool({
+    description: "Get the user's real daily briefing: today's priorities, upcoming deadlines, goal/project progress, knowledge library status, weather (if location is set), and one real recommendation. Every figure is pulled from saved data — never fabricate a section that's empty.",
+    inputSchema: z.object({}),
+    execute: async () => buildDailyBriefing(userId),
+  });
+
+  // --- Adaptive Focus Intelligence ----------------------------------------
+  // Supportive framing only — never describe a short/stopped/abandoned
+  // session as a failure.
+
+  const startFocusSessionTool = tool({
+    description: "Start a real timed focus session for the user, optionally linked to a task. Only one session can be active at a time.",
+    inputSchema: z.object({
+      plannedMinutes: z.number().min(1).max(240),
+      taskId: z.number().optional().describe("Real DailyTask id from get_tasks, if this session is for a personal task."),
+      projectTaskId: z.number().optional().describe("Real ProjectTask id from get_project_details, if this session is for a project task."),
+    }),
+    execute: async (args) =>
+      dedupedWrite("start_focus_session", args, async () => {
+        const result = await startFocusSession(userId, args);
+        if (!result.ok) return { ok: false, error: result.error };
+        return { ok: true, ...result.session };
+      }),
+  });
+
+  const endFocusSessionTool = tool({
+    description: "End the user's real active focus session. status 'completed' means they finished the work, 'stopped' means they ended it early — neither is judged, both are just recorded honestly.",
+    inputSchema: z.object({
+      sessionId: z.number(),
+      status: z.enum(["completed", "stopped"]),
+      distractionNotes: z.string().optional().describe("The user's own note about what distracted them, if they mentioned one — never invent one."),
+    }),
+    execute: async (args) =>
+      dedupedWrite("end_focus_session", args, async () => {
+        const result = await endFocusSession(userId, args.sessionId, { status: args.status, distractionNotes: args.distractionNotes });
+        if (!result.ok) return { ok: false, error: result.error };
+        return { ok: true, actualMinutes: result.actualMinutes };
+      }),
+  });
+
+  const getFocusProgressTool = tool({
+    description: "Get the user's real focus-session totals for today and this week — supportive context only, never a basis for criticism.",
+    inputSchema: z.object({}),
+    execute: async () => getFocusProgress(userId),
+  });
+
+  // --- Personal Decision Assistant ----------------------------------------
+  // save_decision records the REAL exchange after you've already walked
+  // through the decision method in your reply — it never generates the
+  // reasoning itself. finalChoice is set only via update_decision, only
+  // when the user actually says what they chose.
+
+  const saveDecisionTool = tool({
+    description: "Save a record of a decision-support conversation you just had with the user: the real question, the real options considered, and your recommendation (always framed as advice, never fact). Reversible — just a personal record.",
+    inputSchema: z.object({
+      question: z.string(),
+      options: z.array(z.string()).min(1),
+      prioritiesConsidered: z.string().optional(),
+      recommendation: z.string().optional(),
+      missingInfo: z.string().optional().describe("What information was missing or assumed, if anything."),
+    }),
+    execute: async (args) =>
+      dedupedWrite("save_decision", args, async () => {
+        const decision = await createDecision(userId, args);
+        return { ok: true, decisionId: decision.id };
+      }),
+  });
+
+  const getDecisionsTool = tool({
+    description: "Get the user's real past decision records, optionally filtered by status. The decisionId from here can be used with update_decision.",
+    inputSchema: z.object({ status: z.enum(["open", "decided"]).optional() }),
+    execute: async ({ status }) => ({ decisions: await getDecisions(userId, status) }),
+  });
+
+  const getDecisionDetailsTool = tool({
+    description: "Get full detail on one real past decision record. The decisionId MUST come from a prior get_decisions call.",
+    inputSchema: z.object({ decisionId: z.number() }),
+    execute: async ({ decisionId }) => {
+      const decision = await getDecisionDetails(userId, decisionId);
+      if (!decision) return { ok: false, error: "No decision with that id exists." };
+      return { ok: true, decision };
+    },
+  });
+
+  const updateDecisionTool = tool({
+    description: "Record what the user actually decided (finalChoice) once they tell you — never infer this from tone or guess it. The decisionId MUST come from a prior get_decisions call.",
+    inputSchema: z.object({ decisionId: z.number(), finalChoice: z.string().optional(), missingInfo: z.string().optional() }),
+    execute: async (args) =>
+      dedupedWrite("update_decision", args, async () => {
+        const { decisionId, ...patch } = args;
+        const result = await updateDecision(userId, decisionId, patch);
+        if (!result.ok) return { ok: false, error: result.error };
+        return { ok: true, status: result.decision.status };
+      }),
+  });
+
+  // --- Weekly Personal Review ----------------------------------------------
+
+  const getWeeklyReviewTool = tool({
+    description: "Get the user's real weekly review — task completion, goal movement, project attention needed, subjects studied, and streak, for a given week. Never invents an achievement not backed by a real completed row.",
+    inputSchema: z.object({ weekOffset: z.number().min(-8).max(0).default(0).describe("0 = this week, -1 = last week, etc.") }),
+    execute: async ({ weekOffset }) => {
+      const target = new Date();
+      target.setDate(target.getDate() + weekOffset * 7);
+      const review = await generateWeeklyReview(userId, weekStartOf(target));
+      return { weekStartDateKey: review.weekStartDateKey, summary: review.summary, userCorrections: review.userCorrections };
+    },
+  });
+
+  // --- Skills & Growth Tracker --------------------------------------------
+  // Never claim a skill is mastered from a conversation — status changes
+  // here are limited to active/paused; "achieved_milestone" is user-set
+  // only, through the UI, not through this tool.
+
+  const getSkillsTool = tool({
+    description: "Get the user's real skills with real logged-activity progress (count, total minutes) — never estimate progress from conversation.",
+    inputSchema: z.object({}),
+    execute: async () => ({ skills: await getSkillsWithProgress(userId) }),
+  });
+
+  const createSkillTool = tool({
+    description: "Add a new skill the user wants to develop. Reversible, no confirmation gate needed beyond normal conversation.",
+    inputSchema: z.object({ name: z.string(), category: z.string().optional(), targetLevel: z.string().optional().describe("The user's own description of what 'good enough' looks like for them.") }),
+    execute: async (args) =>
+      dedupedWrite("create_skill", args, async () => {
+        const result = await createSkill(userId, args);
+        return { ok: true, skillId: result.skill.id, deduped: result.deduped };
+      }),
+  });
+
+  const addSkillActivityTool = tool({
+    description: "Log a real completed activity (practice, a small project, a review) toward a skill. The skillId MUST come from a prior get_skills call. Never log an activity the user didn't actually describe doing.",
+    inputSchema: z.object({
+      skillId: z.number(),
+      title: z.string(),
+      kind: z.enum(SKILL_ACTIVITY_KINDS as unknown as [SkillActivityKind, ...SkillActivityKind[]]).default("practice"),
+      minutes: z.number().optional(),
+      notes: z.string().optional(),
+    }),
+    execute: async (args) =>
+      dedupedWrite("add_skill_activity", args, async () => {
+        const { skillId, ...rest } = args;
+        const result = await addSkillActivity(userId, skillId, rest);
+        if (!result.ok) return { ok: false, error: result.error };
+        return { ok: true, activityId: result.activity.id };
+      }),
+  });
+
+  const addSkillResourceTool = tool({
+    description: "Save a real learning resource (article, course, book) the user mentioned for a skill. The skillId MUST come from a prior get_skills call.",
+    inputSchema: z.object({ skillId: z.number(), title: z.string(), url: z.string().optional(), notes: z.string().optional() }),
+    execute: async (args) =>
+      dedupedWrite("add_skill_resource", args, async () => {
+        const { skillId, ...rest } = args;
+        const result = await addSkillResource(userId, skillId, rest);
+        if (!result.ok) return { ok: false, error: result.error };
+        return { ok: true, resourceId: result.resource.id };
+      }),
+  });
+
+  const getSkillProgressTool = tool({
+    description: "Get full real detail on one skill: all logged activities, resources, and totals. The skillId MUST come from a prior get_skills call.",
+    inputSchema: z.object({ skillId: z.number() }),
+    execute: async ({ skillId }) => {
+      const skill = await getSkillDetails(userId, skillId);
+      if (!skill) return { ok: false, error: "No skill with that id exists." };
+      return { ok: true, skill };
+    },
+  });
+
+  // --- Context-to-Action Engine --------------------------------------------
+  // Read-only — accepting/dismissing a suggestion happens through the UI,
+  // and accepting one never auto-executes anything; it only points at the
+  // normal tool/flow for that action (e.g. create_project_milestone).
+
+  const getSuggestedActionsTool = tool({
+    description: "Get real, currently pending suggested actions for the user — each one grounded in a real signal (a goal with no milestones, a stale/blocked project, a weak topic, an unconnected document). Use this to proactively offer ONE relevant suggestion when it fits the conversation, not as a checklist to recite.",
+    inputSchema: z.object({}),
+    execute: async () => ({ suggestions: await getPendingSuggestions(userId) }),
+  });
+
   return {
     get_tasks: getTasksTool,
     get_reminders: getRemindersTool,
@@ -1087,6 +1246,21 @@ export function createAiraTools(userId: string) {
     get_nearby_places: getNearbyPlacesTool,
     get_local_news: getLocalNewsTool,
     get_distance_to: getDistanceToTool,
+    get_daily_briefing: getDailyBriefingTool,
+    start_focus_session: startFocusSessionTool,
+    end_focus_session: endFocusSessionTool,
+    get_focus_progress: getFocusProgressTool,
+    save_decision: saveDecisionTool,
+    get_decisions: getDecisionsTool,
+    get_decision_details: getDecisionDetailsTool,
+    update_decision: updateDecisionTool,
+    get_weekly_review: getWeeklyReviewTool,
+    get_skills: getSkillsTool,
+    create_skill: createSkillTool,
+    add_skill_activity: addSkillActivityTool,
+    add_skill_resource: addSkillResourceTool,
+    get_skill_progress: getSkillProgressTool,
+    get_suggested_actions: getSuggestedActionsTool,
   };
 }
 

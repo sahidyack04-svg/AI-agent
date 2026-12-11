@@ -26,6 +26,8 @@ const TYPE_LABEL: Record<string, string> = {
   project: "Project",
   project_milestone: "Project Milestone",
   project_task: "Project Task",
+  decision: "Decision",
+  skill: "Skill",
 };
 
 // A small, honest "how this connects" panel — every row here is either

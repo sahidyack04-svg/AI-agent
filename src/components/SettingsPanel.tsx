@@ -861,6 +861,31 @@ export default function SettingsPanel({ onOpenWhatsApp }: { onOpenWhatsApp?: () 
       )}
 
       <div className="space-y-2.5">
+        <p className="text-sm">Daily Briefing sections</p>
+        <p className="text-xs text-muted">Choose what shows in your Today&apos;s Briefing on the dashboard. Leave all checked to show everything.</p>
+        <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+          {(["tasks", "deadlines", "goals", "projects", "knowledge", "weather", "recommendation"] as const).map((key) => {
+            const enabled = !settings.briefingSections || settings.briefingSections.split(",").includes(key);
+            return (
+              <label key={key} className="flex items-center gap-1.5 text-xs capitalize">
+                <input
+                  type="checkbox"
+                  checked={enabled}
+                  onChange={(e) => {
+                    const all = ["tasks", "deadlines", "goals", "projects", "knowledge", "weather", "recommendation"];
+                    const current = settings.briefingSections ? settings.briefingSections.split(",") : all;
+                    const next = e.target.checked ? [...new Set([...current, key])] : current.filter((k) => k !== key);
+                    update({ briefingSections: next.length === all.length ? null : next.join(",") });
+                  }}
+                />
+                {key}
+              </label>
+            );
+          })}
+        </div>
+      </div>
+
+      <div className="space-y-2.5">
         <p className="text-sm">Appearance</p>
         <div className="grid grid-cols-3 gap-2.5">
           {THEME_OPTIONS.map((opt) => (
