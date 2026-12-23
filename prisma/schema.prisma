@@ -578,6 +578,13 @@ model Settings {
   animationIntensity        String  @default("medium") // "off" | "low" | "medium" | "high"
   manualSeasonalTheme       String? // null/"auto" = automatic; "default" = force plain; else a SeasonalThemeId
   festivalRegion            String? // null/"everywhere" = include India-specific festivals; "global" = suppress them
+
+  // AIRA Moments — logo decoration + interactive widget + greeting banner,
+  // a step up from the ambient decorations above. See
+  // src/lib/seasonalThemes.ts's MomentConfig (only Christmas/Diwali/Pongal
+  // currently have one).
+  momentsEnabled           Boolean @default(true)
+  celebrationSoundEnabled  Boolean @default(false) // opt-in, like every other new-capability flag in this app
 }
 
 // Phase 10 — contacts explicitly approved by the WhatsApp account owner

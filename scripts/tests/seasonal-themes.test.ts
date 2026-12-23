@@ -85,4 +85,48 @@ export async function run(t: { test: (name: string, fn: () => Promise<void> | vo
     assert.equal(themeOn("2026-12-25", { festivalRegion: "global" }), "christmas");
     assert.equal(themeOn("2026-12-31", { festivalRegion: "global" }), "new_year");
   });
+
+  t.test("resolveSeasonalTheme: Valentine's Day and Halloween are fixed-date, global (not region-gated)", () => {
+    assert.equal(themeOn("2026-02-14"), "valentines");
+    assert.equal(themeOn("2026-02-14", { festivalRegion: "global" }), "valentines");
+    assert.equal(themeOn("2026-10-31"), "halloween");
+    assert.equal(themeOn("2026-10-31", { festivalRegion: "global" }), "halloween");
+  });
+
+  t.test("resolveSeasonalTheme: Easter window is +-1 day around the looked-up table date, also not region-gated", () => {
+    assert.equal(themeOn("2026-04-05"), "easter");
+    assert.equal(themeOn("2026-04-04"), "easter");
+    assert.equal(themeOn("2026-04-06"), "easter");
+    assert.equal(themeOn("2026-04-05", { festivalRegion: "global" }), "easter");
+    assert.equal(themeOn("2026-04-08"), "spring"); // outside the window
+  });
+
+  t.test("resolveSeasonalTheme: Holi window is +-1 day and is suppressed by festivalRegion 'global'", () => {
+    assert.equal(themeOn("2026-03-03"), "holi");
+    assert.equal(themeOn("2026-03-02"), "holi");
+    assert.equal(themeOn("2026-03-05"), "spring"); // outside the window
+    assert.equal(themeOn("2026-03-03", { festivalRegion: "global" }), "spring");
+  });
+
+  t.test("resolveSeasonalTheme: Onam window is +-1 day and is suppressed by festivalRegion 'global'", () => {
+    assert.equal(themeOn("2026-08-26"), "onam");
+    assert.equal(themeOn("2026-08-27"), "onam");
+    assert.equal(themeOn("2026-08-29"), "monsoon"); // outside the window
+    assert.equal(themeOn("2026-08-26", { festivalRegion: "global" }), "monsoon");
+  });
+
+  t.test("resolveSeasonalTheme: Navaratri is a real date RANGE, not a point +- days, and is region-gated", () => {
+    assert.equal(themeOn("2026-10-11"), "navaratri"); // start
+    assert.equal(themeOn("2026-10-15"), "navaratri"); // middle
+    assert.equal(themeOn("2026-10-20"), "navaratri"); // end
+    assert.equal(themeOn("2026-10-10"), "autumn"); // just before
+    assert.equal(themeOn("2026-10-21"), "autumn"); // just after
+    assert.equal(themeOn("2026-10-15", { festivalRegion: "global" }), "autumn");
+  });
+
+  t.test("resolveSeasonalTheme: Eid resolves from either the Fitr or Adha table date, and is region-gated", () => {
+    assert.equal(themeOn("2026-03-20"), "eid"); // Eid al-Fitr
+    assert.equal(themeOn("2026-05-27"), "eid"); // Eid al-Adha
+    assert.equal(themeOn("2026-03-20", { festivalRegion: "global" }), "spring");
+  });
 }

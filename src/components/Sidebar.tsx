@@ -2,6 +2,7 @@
 
 import { useEffect, useState, type ReactNode } from "react";
 import SidebarGlance from "./SidebarGlance";
+import LogoMoment from "./seasonal/LogoMoment";
 
 export type Section =
   | "dashboard"
@@ -108,6 +109,7 @@ export default function Sidebar({
               AIRA
             </span>
           )}
+          {!collapsed && <LogoMoment />}
         </div>
         <button
           onClick={toggleCollapsed}

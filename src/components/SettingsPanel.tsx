@@ -742,6 +742,8 @@ export default function SettingsPanel({ onOpenWhatsApp }: { onOpenWhatsApp?: () 
       animationIntensity: "medium",
       manualSeasonalTheme: null,
       festivalRegion: null,
+      momentsEnabled: true,
+      celebrationSoundEnabled: false,
     });
     setTheme("system");
     setAccent(null);
@@ -1024,6 +1026,22 @@ export default function SettingsPanel({ onOpenWhatsApp }: { onOpenWhatsApp?: () 
             <p className="text-xs text-muted">Christmas, Diwali, Pongal, and New Year accents around festival dates.</p>
           </div>
           <Toggle checked={settings.festivalDecorationsEnabled} onChange={(v) => update({ festivalDecorationsEnabled: v })} />
+        </div>
+
+        <div className="flex items-center justify-between">
+          <div>
+            <p className="text-sm">AIRA Moments</p>
+            <p className="text-xs text-muted">A festive logo touch, an interactive surprise, and a seasonal greeting for Christmas, Diwali, and Pongal.</p>
+          </div>
+          <Toggle checked={settings.momentsEnabled} onChange={(v) => update({ momentsEnabled: v })} />
+        </div>
+
+        <div className="flex items-center justify-between">
+          <div>
+            <p className="text-sm">Sound effects</p>
+            <p className="text-xs text-muted">A soft chime when you interact with an AIRA Moment. Off by default — never plays on its own.</p>
+          </div>
+          <Toggle checked={settings.celebrationSoundEnabled} onChange={(v) => update({ celebrationSoundEnabled: v })} />
         </div>
 
         <div className="space-y-1.5">

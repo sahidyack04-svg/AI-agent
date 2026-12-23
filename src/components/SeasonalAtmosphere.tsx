@@ -1,9 +1,7 @@
 "use client";
 
-import { useEffect, useState } from "react";
 import { useSettings } from "@/hooks/useSettings";
-import { userDateKey } from "@/lib/dateKey";
-import { SEASONAL_THEME_CONFIG, resolveSeasonalTheme } from "@/lib/seasonalThemes";
+import { useActiveSeasonalTheme } from "@/hooks/useActiveSeasonalTheme";
 import NebulaBackdrop from "@/components/NebulaBackdrop";
 import ParticleLayer from "@/components/seasonal/ParticleLayer";
 import GlowDotsLayer from "@/components/seasonal/GlowDotsLayer";
@@ -19,57 +17,46 @@ const PARTICLE_BASE: Record<"low" | "medium" | "high", number> = { low: 8, mediu
 const GLOW_BASE: Record<"low" | "medium" | "high", number> = { low: 5, medium: 9, high: 15 };
 
 /** Orchestrates the Living Seasonal Atmosphere: resolves today's theme (or
- * a manual override) and layers the configured decorations on top of the
- * always-present NebulaBackdrop, so the Lavender Nebula identity stays
- * recognisable underneath every seasonal variation. Mounted once at the
- * layout root — individual pages never need to know this exists. */
+ * a manual override, via useActiveSeasonalTheme) and layers the configured
+ * decorations on top of the always-present NebulaBackdrop, so the Lavender
+ * Nebula identity stays recognisable underneath every seasonal variation.
+ * Mounted once at the layout root — individual pages never need to know
+ * this exists. The `key={themeId}` on the decoration group forces a fresh
+ * mount (and so the seasonal-fade-in CSS animation) whenever the active
+ * theme actually changes, giving celebrations "a beautiful transition into
+ * and out of" each other instead of an abrupt swap. */
 export default function SeasonalAtmosphere() {
   const { settings } = useSettings();
-  // `new Date()` is read only after mount, never during render — reading it
-  // directly in render is an unstable value during Next's static prerender
-  // (and would also mismatch the server-rendered HTML on hydration), the
-  // same reasoning NebulaBackdrop/ParticleLayer avoid Math.random().
-  const [dateKey, setDateKey] = useState<string | null>(null);
-  useEffect(() => {
-    setDateKey(userDateKey(new Date(), settings.timezone));
-  }, [settings.timezone]);
+  const active = useActiveSeasonalTheme();
 
-  // The base Lavender Nebula layer never waits on the date — only the
-  // seasonal decorations on top of it do, so the backdrop is never a blank
-  // flash while dateKey resolves on the client.
-  if (dateKey === null) return <NebulaBackdrop />;
+  // The base layer never waits on the date — only the seasonal decorations
+  // on top of it do, so the backdrop is never a blank flash while the
+  // client-only date resolution in useActiveSeasonalTheme settles.
+  if (!active) return <NebulaBackdrop />;
 
-  const { themeId } = resolveSeasonalTheme({
-    dateKey,
-    settings: {
-      seasonalModeEnabled: settings.seasonalModeEnabled,
-      festivalDecorationsEnabled: settings.festivalDecorationsEnabled,
-      manualSeasonalTheme: settings.manualSeasonalTheme,
-      festivalRegion: settings.festivalRegion,
-    },
-  });
-
-  const config = SEASONAL_THEME_CONFIG[themeId];
+  const { themeId, config } = active;
   const multiplier = INTENSITY_MULTIPLIER[settings.animationIntensity];
 
   return (
     <>
       <NebulaBackdrop />
-      {config.particles && (
-        <ParticleLayer
-          shape={config.particles.shape}
-          color={config.particles.color}
-          count={Math.round(PARTICLE_BASE[config.particles.count] * multiplier)}
-        />
-      )}
-      {config.glow && (
-        <GlowDotsLayer
-          color={config.glow.color}
-          pattern={config.glow.pattern}
-          count={Math.round(GLOW_BASE[config.glow.count] * multiplier)}
-        />
-      )}
-      {config.cornerMotif && <CornerMotifLayer motif={config.cornerMotif} color={config.tintVar ? `var(${config.tintVar})` : "currentColor"} />}
+      <div key={themeId} className="seasonal-fade-in">
+        {config.particles && (
+          <ParticleLayer
+            shape={config.particles.shape}
+            color={config.particles.color}
+            count={Math.round(PARTICLE_BASE[config.particles.count] * multiplier)}
+          />
+        )}
+        {config.glow && (
+          <GlowDotsLayer
+            color={config.glow.color}
+            pattern={config.glow.pattern}
+            count={Math.round(GLOW_BASE[config.glow.count] * multiplier)}
+          />
+        )}
+        {config.cornerMotif && <CornerMotifLayer motif={config.cornerMotif} color={config.tintVar ? `var(${config.tintVar})` : "currentColor"} />}
+      </div>
     </>
   );
 }

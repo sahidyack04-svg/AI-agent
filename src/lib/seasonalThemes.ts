@@ -10,7 +10,14 @@ export type SeasonalThemeId =
   | "monsoon"
   | "autumn"
   | "diwali"
-  | "pongal";
+  | "pongal"
+  | "valentines"
+  | "holi"
+  | "eid"
+  | "onam"
+  | "navaratri"
+  | "halloween"
+  | "easter";
 
 export const SEASONAL_THEME_IDS: SeasonalThemeId[] = [
   "default",
@@ -23,6 +30,13 @@ export const SEASONAL_THEME_IDS: SeasonalThemeId[] = [
   "autumn",
   "diwali",
   "pongal",
+  "valentines",
+  "holi",
+  "eid",
+  "onam",
+  "navaratri",
+  "halloween",
+  "easter",
 ];
 
 // The slice of Settings this module actually needs — kept separate from the
@@ -40,6 +54,17 @@ type LayerCount = "low" | "medium" | "high";
 type GlowPattern = "garland" | "scattered";
 export type CornerMotif = "snow_branch" | "kolam" | "sugarcane" | "blossom_branch" | "sun_leaf";
 
+// Only Christmas/Diwali/Pongal get a `moment` — a step up from ambient
+// decoration into AIRA Moments (logo treatment + interactive widget +
+// greeting). Every other theme stays ambient-only, same as before.
+export type MomentConfig = {
+  /** {name} is replaced with the user's display name by the caller. */
+  greeting: string;
+  widget: "snow_globe" | "diya_lighting" | "pongal_pot";
+  logoDecoration: "wreath_lights" | "diya_glow" | "pot_steam";
+  soundCue: "chime" | "spark" | "whoosh";
+};
+
 export type SeasonalThemeConfig = {
   label: string;
   particles?: { shape: ParticleShape; color: string; count: LayerCount; speed: "slow" | "medium" | "fast" };
@@ -47,6 +72,7 @@ export type SeasonalThemeConfig = {
   cornerMotif?: CornerMotif;
   /** CSS custom property carrying this theme's subtle overlay tint. */
   tintVar?: string;
+  moment?: MomentConfig;
 };
 
 // One config entry per theme — this table (plus the three generic layer
@@ -66,6 +92,12 @@ export const SEASONAL_THEME_CONFIG: Record<SeasonalThemeId, SeasonalThemeConfig>
     glow: { color: "var(--season-champagne-light)", pattern: "garland", count: "medium" },
     cornerMotif: "snow_branch",
     tintVar: "--season-champagne-light",
+    moment: {
+      greeting: "Merry Christmas, {name} — wishing you a warm, peaceful day.",
+      widget: "snow_globe",
+      logoDecoration: "wreath_lights",
+      soundCue: "chime",
+    },
   },
   new_year: {
     label: "New Year",
@@ -99,31 +131,150 @@ export const SEASONAL_THEME_CONFIG: Record<SeasonalThemeId, SeasonalThemeConfig>
     glow: { color: "var(--season-diya-amber)", pattern: "scattered", count: "medium" },
     cornerMotif: "kolam",
     tintVar: "--season-diya-amber",
+    moment: {
+      greeting: "Happy Diwali, {name} — may your day glow with light.",
+      widget: "diya_lighting",
+      logoDecoration: "diya_glow",
+      soundCue: "spark",
+    },
   },
   pongal: {
     label: "Pongal",
     glow: { color: "var(--season-kolam-gold)", pattern: "scattered", count: "low" },
     cornerMotif: "sugarcane",
     tintVar: "--season-kolam-gold",
+    moment: {
+      greeting: "Happy Pongal, {name} — here's to a joyful harvest season.",
+      widget: "pongal_pot",
+      logoDecoration: "pot_steam",
+      soundCue: "whoosh",
+    },
+  },
+  valentines: {
+    label: "Valentine's Day",
+    particles: { shape: "petal", color: "var(--season-rose-red)", count: "low", speed: "medium" },
+    cornerMotif: "blossom_branch",
+    tintVar: "--season-rose-red",
+  },
+  holi: {
+    label: "Holi",
+    particles: { shape: "petal", color: "var(--season-holi-magenta)", count: "medium", speed: "medium" },
+    cornerMotif: "kolam",
+    tintVar: "--season-holi-magenta",
+  },
+  eid: {
+    label: "Eid",
+    glow: { color: "var(--season-eid-emerald)", pattern: "scattered", count: "low" },
+    tintVar: "--season-eid-emerald",
+  },
+  onam: {
+    label: "Onam",
+    particles: { shape: "petal", color: "var(--season-onam-gold)", count: "low", speed: "medium" },
+    cornerMotif: "blossom_branch",
+    tintVar: "--season-onam-gold",
+  },
+  navaratri: {
+    label: "Navaratri",
+    glow: { color: "var(--season-navaratri-crimson)", pattern: "scattered", count: "medium" },
+    cornerMotif: "kolam",
+    tintVar: "--season-navaratri-crimson",
+  },
+  halloween: {
+    label: "Halloween",
+    particles: { shape: "leaf", color: "var(--season-halloween-ember)", count: "low", speed: "medium" },
+    cornerMotif: "sun_leaf",
+    tintVar: "--season-halloween-ember",
+  },
+  easter: {
+    label: "Easter",
+    particles: { shape: "petal", color: "var(--season-easter-pastel)", count: "low", speed: "medium" },
+    cornerMotif: "blossom_branch",
+    tintVar: "--season-easter-pastel",
   },
 };
 
 /**
- * Real calendar dates for the two festivals whose date isn't a fixed
- * month/day. Diwali follows the lunisolar calendar (date genuinely moves
- * year to year); Pongal is tied to the Tamil solar new year, which is
- * effectively fixed in mid-January on the Gregorian calendar but is still
- * looked up rather than hardcoded into the date logic below, so both
- * festivals are maintained the same way. These are sourced from public
- * festival calendars — verify against a current panchang and extend this
- * table before each new year; do not compute these astronomically.
+ * Real calendar dates for festivals whose date isn't a fixed month/day.
+ * Diwali, Holi, Eid, Onam, and the Navaratri window follow lunar or
+ * lunisolar calendars (dates genuinely move year to year); Pongal and
+ * Easter are effectively fixed-ish but still looked up rather than
+ * hardcoded into the date logic below, so every variable-date festival is
+ * maintained the same way. These are sourced from public festival
+ * calendars — verify against a current panchang/authoritative source
+ * before relying on them, especially Eid (moon-sighting can shift the
+ * actual observed date by a day from any precomputed table) and
+ * Navaratri (a date RANGE, not a single point). Extend this table before
+ * each new year; do not compute these astronomically.
  */
-export const FESTIVAL_DATES: Record<number, { diwali?: string; pongal?: string }> = {
-  2025: { diwali: "2025-10-20", pongal: "2025-01-14" },
-  2026: { diwali: "2026-11-08", pongal: "2026-01-14" },
-  2027: { diwali: "2027-10-29", pongal: "2027-01-14" },
-  2028: { diwali: "2028-10-17", pongal: "2028-01-14" },
-  2029: { diwali: "2029-11-05", pongal: "2029-01-14" },
+export const FESTIVAL_DATES: Record<
+  number,
+  {
+    diwali?: string;
+    pongal?: string;
+    holi?: string;
+    eidFitr?: string;
+    eidAdha?: string;
+    onam?: string;
+    easter?: string;
+    navaratriStart?: string;
+    navaratriEnd?: string;
+  }
+> = {
+  2025: {
+    diwali: "2025-10-20",
+    pongal: "2025-01-14",
+    holi: "2025-03-14",
+    eidFitr: "2025-03-31",
+    eidAdha: "2025-06-07",
+    onam: "2025-09-05",
+    easter: "2025-04-20",
+    navaratriStart: "2025-09-22",
+    navaratriEnd: "2025-10-01",
+  },
+  2026: {
+    diwali: "2026-11-08",
+    pongal: "2026-01-14",
+    holi: "2026-03-03",
+    eidFitr: "2026-03-20",
+    eidAdha: "2026-05-27",
+    onam: "2026-08-26",
+    easter: "2026-04-05",
+    navaratriStart: "2026-10-11",
+    navaratriEnd: "2026-10-20",
+  },
+  2027: {
+    diwali: "2027-10-29",
+    pongal: "2027-01-14",
+    holi: "2027-03-22",
+    eidFitr: "2027-03-09",
+    eidAdha: "2027-05-16",
+    onam: "2027-09-14",
+    easter: "2027-03-28",
+    navaratriStart: "2027-09-30",
+    navaratriEnd: "2027-10-09",
+  },
+  2028: {
+    diwali: "2028-10-17",
+    pongal: "2028-01-14",
+    holi: "2028-03-11",
+    eidFitr: "2028-02-26",
+    eidAdha: "2028-05-05",
+    onam: "2028-09-02",
+    easter: "2028-04-16",
+    navaratriStart: "2028-09-19",
+    navaratriEnd: "2028-09-28",
+  },
+  2029: {
+    diwali: "2029-11-05",
+    pongal: "2029-01-14",
+    holi: "2029-03-01",
+    eidFitr: "2029-02-14",
+    eidAdha: "2029-04-24",
+    onam: "2029-08-23",
+    easter: "2029-04-01",
+    navaratriStart: "2029-10-08",
+    navaratriEnd: "2029-10-17",
+  },
 };
 
 function daysBetween(aKey: string, bKey: string): number {
@@ -167,19 +318,53 @@ export function resolveSeasonalTheme(input: {
   const day = Number(dayStr);
 
   if (settings.festivalDecorationsEnabled) {
+    // Fixed-date, global observances — not gated by festivalRegion, same
+    // tier as Christmas/New Year above.
     if ((month === 12 && day === 31) || (month === 1 && day <= 2)) {
       return { themeId: "new_year", isFestivalWindow: true };
     }
     if (month === 12 && day >= 18 && day <= 27) {
       return { themeId: "christmas", isFestivalWindow: true };
     }
+    if (month === 2 && day === 14) {
+      return { themeId: "valentines", isFestivalWindow: true };
+    }
+    if (month === 10 && day === 31) {
+      return { themeId: "halloween", isFestivalWindow: true };
+    }
+    const forYear = FESTIVAL_DATES[year];
+    if (forYear?.easter && Math.abs(daysBetween(dateKey, forYear.easter)) <= 1) {
+      return { themeId: "easter", isFestivalWindow: true };
+    }
+
+    // India/South-Asia-specific observances — suppressed when festivalRegion
+    // is "global", same as Diwali/Pongal already were.
     if (settings.festivalRegion !== "global") {
-      const forYear = FESTIVAL_DATES[year];
       if (forYear?.diwali && Math.abs(daysBetween(dateKey, forYear.diwali)) <= 2) {
         return { themeId: "diwali", isFestivalWindow: true };
       }
       if (forYear?.pongal && Math.abs(daysBetween(dateKey, forYear.pongal)) <= 1) {
         return { themeId: "pongal", isFestivalWindow: true };
+      }
+      if (forYear?.holi && Math.abs(daysBetween(dateKey, forYear.holi)) <= 1) {
+        return { themeId: "holi", isFestivalWindow: true };
+      }
+      if (forYear?.onam && Math.abs(daysBetween(dateKey, forYear.onam)) <= 1) {
+        return { themeId: "onam", isFestivalWindow: true };
+      }
+      if (
+        forYear?.navaratriStart &&
+        forYear?.navaratriEnd &&
+        daysBetween(forYear.navaratriStart, dateKey) >= 0 &&
+        daysBetween(dateKey, forYear.navaratriEnd) >= 0
+      ) {
+        return { themeId: "navaratri", isFestivalWindow: true };
+      }
+      if (
+        (forYear?.eidFitr && Math.abs(daysBetween(dateKey, forYear.eidFitr)) <= 1) ||
+        (forYear?.eidAdha && Math.abs(daysBetween(dateKey, forYear.eidAdha)) <= 1)
+      ) {
+        return { themeId: "eid", isFestivalWindow: true };
       }
     }
   }

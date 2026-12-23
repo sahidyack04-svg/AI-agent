@@ -58,6 +58,8 @@ export type Settings = {
   animationIntensity: "off" | "low" | "medium" | "high";
   manualSeasonalTheme: string | null;
   festivalRegion: "everywhere" | "global" | null;
+  momentsEnabled: boolean;
+  celebrationSoundEnabled: boolean;
 };
 
 const DEFAULTS: Settings = {
@@ -116,6 +118,8 @@ const DEFAULTS: Settings = {
   animationIntensity: "medium",
   manualSeasonalTheme: null,
   festivalRegion: null,
+  momentsEnabled: true,
+  celebrationSoundEnabled: false,
 };
 
 // Every useSettings() call shares this module-scoped store instead of fetching

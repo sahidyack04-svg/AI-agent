@@ -81,6 +81,13 @@
   --season-blossom-pink: #c06d96;
   --season-rain-blue: #4a5fa0;
   --season-leaf-amber: #9c5f28;
+  --season-rose-red: #b23a5c;
+  --season-holi-magenta: #a23e9a;
+  --season-eid-emerald: #1f7a5c;
+  --season-onam-gold: #a67a1e;
+  --season-navaratri-crimson: #a23344;
+  --season-halloween-ember: #b5571e;
+  --season-easter-pastel: #8c6ba8;
 
   /* The galaxy-star dot color used to be a hardcoded #ffffff — invisible
      against a pale pearl background. Theme-aware so stars read against
@@ -138,6 +145,13 @@
   --season-blossom-pink: #e3b8ce;
   --season-rain-blue: #7e95c9;
   --season-leaf-amber: #c98a4b;
+  --season-rose-red: #e58fae;
+  --season-holi-magenta: #e29fdb;
+  --season-eid-emerald: #6fd6ae;
+  --season-onam-gold: #e8c46b;
+  --season-navaratri-crimson: #e2899a;
+  --season-halloween-ember: #e8a368;
+  --season-easter-pastel: #c9aee0;
   --star-color: #ffffff;
 }
 
@@ -196,6 +210,13 @@
     --season-blossom-pink: #e3b8ce;
     --season-rain-blue: #7e95c9;
     --season-leaf-amber: #c98a4b;
+    --season-rose-red: #e58fae;
+    --season-holi-magenta: #e29fdb;
+    --season-eid-emerald: #6fd6ae;
+    --season-onam-gold: #e8c46b;
+    --season-navaratri-crimson: #e2899a;
+    --season-halloween-ember: #e8a368;
+    --season-easter-pastel: #c9aee0;
     --star-color: #ffffff;
   }
 }
@@ -397,15 +418,61 @@ body {
   animation-delay: var(--glow-delay, 0s);
 }
 
+/* Standalone version of the same flicker for inline, non-positioned use
+   (e.g. LogoMoment's wreath lights / diya glow), without the absolute
+   positioning .seasonal-glow-dot bundles in. */
+.animate-glow-flicker {
+  animation: glow-flicker 2.2s ease-in-out infinite;
+}
+
 .seasonal-particle-field.is-paused .seasonal-particle,
 .seasonal-glow-field.is-paused .seasonal-glow-dot {
   animation-play-state: paused;
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .seasonal-particle, .seasonal-glow-dot {
+  .seasonal-particle, .seasonal-glow-dot, .animate-glow-flicker {
     animation: none !important;
     opacity: 0.5 !important;
+  }
+}
+
+/* ---- AIRA Moments — logo decoration, interactive widget, greeting banner ---- */
+
+@keyframes moments-fade-in {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+.seasonal-fade-in {
+  animation: moments-fade-in 0.6s ease-out both;
+}
+
+@keyframes globe-shake {
+  0%, 100% { transform: rotate(0deg); }
+  20% { transform: rotate(-6deg); }
+  40% { transform: rotate(5deg); }
+  60% { transform: rotate(-3deg); }
+  80% { transform: rotate(2deg); }
+}
+.animate-globe-shake { animation: globe-shake 0.6s ease-in-out; }
+
+@keyframes steam-rise {
+  0% { transform: translateY(0) scaleX(1); opacity: 0.5; }
+  100% { transform: translateY(-26px) scaleX(1.6); opacity: 0; }
+}
+.animate-steam { animation: steam-rise 2.6s ease-out infinite; }
+.animate-steam-burst { animation: steam-rise 1.1s ease-out; }
+
+@keyframes banner-slide-in {
+  from { transform: translateY(-8px); opacity: 0; }
+  to { transform: translateY(0); opacity: 1; }
+}
+.animate-banner-in { animation: banner-slide-in 0.4s ease-out both; }
+
+@media (prefers-reduced-motion: reduce) {
+  .seasonal-fade-in, .animate-globe-shake, .animate-steam, .animate-steam-burst, .animate-banner-in {
+    animation: none !important;
+    opacity: 1 !important;
   }
 }
 

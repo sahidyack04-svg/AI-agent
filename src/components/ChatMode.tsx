@@ -7,6 +7,13 @@ import type { useSpeechSynthesis } from "@/hooks/useSpeechSynthesis";
 import { parseReminderMarker, parseTaskDeleteMarker } from "@/lib/reminderMarker";
 import { PaperclipIcon, XIcon, CheckIcon } from "@/components/icons";
 import MessageContent from "@/components/MessageContent";
+import { useActiveSeasonalTheme } from "@/hooks/useActiveSeasonalTheme";
+
+const MOMENT_PLACEHOLDER: Record<string, string> = {
+  christmas: "Ask AIRA anything — or say Merry Christmas…",
+  diwali: "Ask AIRA anything — or wish it a Happy Diwali…",
+  pongal: "Ask AIRA anything — or wish it a Happy Pongal…",
+};
 
 function formatTime(ts: number) {
   return new Date(ts).toLocaleTimeString(undefined, { hour: "2-digit", minute: "2-digit" });
@@ -30,6 +37,8 @@ export default function ChatMode({
 }) {
   const { messages, loading, streaming, busy, error, sendMessage, regenerate, stopGenerating } =
     useChat(conversationId);
+  const activeMoment = useActiveSeasonalTheme();
+  const composerPlaceholder = (activeMoment && MOMENT_PLACEHOLDER[activeMoment.themeId]) || "Type a message… (Shift+Enter for a new line)";
   const upload = useFileUpload();
   const [input, setInput] = useState("");
   const [speakingIndex, setSpeakingIndex] = useState<number | null>(null);
@@ -291,7 +300,7 @@ export default function ChatMode({
             autoGrow(e.target);
           }}
           onKeyDown={handleComposerKeyDown}
-          placeholder="Type a message… (Shift+Enter for a new line)"
+          placeholder={composerPlaceholder}
           disabled={busy}
           rows={1}
           className="max-h-40 flex-1 resize-none rounded-lg border border-card-border bg-background px-3 py-2 text-sm leading-relaxed outline-none focus:ring-2 focus:ring-accent-sage disabled:opacity-60"

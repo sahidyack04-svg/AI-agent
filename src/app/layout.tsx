@@ -3,6 +3,8 @@ import { Geist, Geist_Mono, Fraunces } from "next/font/google";
 import "./globals.css";
 import BotanicalFrame from "@/components/BotanicalFrame";
 import SeasonalAtmosphere from "@/components/SeasonalAtmosphere";
+import MomentWidget from "@/components/seasonal/MomentWidget";
+import MomentBanner from "@/components/seasonal/MomentBanner";
 
 const geistSans = Geist({
   variable: "--font-geist-sans",
@@ -70,6 +72,8 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
         <SeasonalAtmosphere />
         <BotanicalFrame />
         <div className="relative z-10 flex min-h-full flex-1 flex-col">{children}</div>
+        <MomentBanner />
+        <MomentWidget />
       </body>
     </html>
   );

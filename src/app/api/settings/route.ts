@@ -231,6 +231,8 @@ async function handlePut(req: Request): Promise<Response> {
     "animationIntensity",
     "manualSeasonalTheme",
     "festivalRegion",
+    "momentsEnabled",
+    "celebrationSoundEnabled",
   ] as const;
 
   const EXPLANATION_STYLES = ["simple", "detailed", "balanced"];
@@ -243,7 +245,26 @@ async function handlePut(req: Request): Promise<Response> {
   if ("animationIntensity" in body && !INTENSITIES.includes(String(body.animationIntensity))) {
     return Response.json({ error: `animationIntensity must be one of ${INTENSITIES.join(", ")}` }, { status: 400 });
   }
-  const SEASONAL_THEMES = ["auto", "default", "winter", "christmas", "new_year", "spring", "summer", "monsoon", "autumn", "diwali", "pongal"];
+  const SEASONAL_THEMES = [
+    "auto",
+    "default",
+    "winter",
+    "christmas",
+    "new_year",
+    "spring",
+    "summer",
+    "monsoon",
+    "autumn",
+    "diwali",
+    "pongal",
+    "valentines",
+    "holi",
+    "eid",
+    "onam",
+    "navaratri",
+    "halloween",
+    "easter",
+  ];
   if ("manualSeasonalTheme" in body && body.manualSeasonalTheme !== null && !SEASONAL_THEMES.includes(String(body.manualSeasonalTheme))) {
     return Response.json({ error: `manualSeasonalTheme must be one of ${SEASONAL_THEMES.join(", ")} or null` }, { status: 400 });
   }
