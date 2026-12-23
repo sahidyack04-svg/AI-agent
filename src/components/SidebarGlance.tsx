@@ -63,9 +63,9 @@ export default function SidebarGlance({ onOpenDashboard }: { onOpenDashboard: ()
   );
 }
 
-// Subtle decorative accent for the sidebar's own green surface — distinct,
-// lighter-contrast palette from BotanicalAccent (which is tuned for the ivory
-// card surfaces), so it stays visible-but-quiet against the sage background.
+// Subtle decorative accent for the sidebar's own glass surface — a faint
+// orbit arc with two star points, tied to --sidebar-foreground so it stays
+// visible-but-quiet against the midnight-purple background in any theme.
 function LeafAccent() {
   return (
     <svg
@@ -76,9 +76,9 @@ function LeafAccent() {
       viewBox="0 0 72 72"
       fill="none"
     >
-      <path d="M8 64C28 48 34 30 28 12C44 24 58 20 64 6" stroke="var(--sidebar-foreground)" strokeWidth="1.2" strokeLinecap="round" opacity="0.14" />
-      <ellipse cx="27" cy="13" rx="6" ry="3.4" fill="var(--sidebar-foreground)" opacity="0.1" transform="rotate(35 27 13)" />
-      <ellipse cx="14" cy="45" rx="5.5" ry="3" fill="var(--sidebar-foreground)" opacity="0.1" transform="rotate(-20 14 45)" />
+      <path d="M8 58A46 46 0 0 0 58 10" stroke="var(--sidebar-foreground)" strokeWidth="1.1" strokeLinecap="round" opacity="0.14" />
+      <circle cx="8" cy="58" r="2.4" fill="var(--sidebar-foreground)" opacity="0.16" />
+      <circle cx="58" cy="10" r="2" fill="var(--sidebar-foreground)" opacity="0.14" />
     </svg>
   );
 }

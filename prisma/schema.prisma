@@ -565,6 +565,11 @@ model Settings {
   // section keys (same convention as enabledReminderCategories); null/empty
   // means every section shows.
   briefingSections String?
+
+  // Theme Studio — optional custom accent swatch overriding the default
+  // violet/lavender gradient ("lavender" | "periwinkle" | "mauve" |
+  // "champagne"); null means the stylesheet default (no override).
+  accentColor String?
 }
 
 // Phase 10 — contacts explicitly approved by the WhatsApp account owner

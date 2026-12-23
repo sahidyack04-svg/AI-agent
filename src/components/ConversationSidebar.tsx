@@ -118,7 +118,7 @@ export default function ConversationSidebar({
       </div>
 
       {pendingDelete && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-[rgba(7,29,24,0.5)] p-4">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-[rgba(23,19,41,0.5)] p-4">
           <div className="w-full max-w-sm rounded-2xl border border-card-border bg-card p-5 shadow-xl">
             <h3 className="font-serif text-lg italic text-foreground">Delete conversation?</h3>
             <p className="mt-2 text-sm text-text-secondary">

@@ -61,7 +61,7 @@ function DiagramView({ spec }: { spec: DiagramSpec }) {
     const x0 = 40, y0 = 180, x1 = x0 + 180, y1 = y0, x2 = x0, y2 = y0 - 120;
     return (
       <svg viewBox="0 0 320 220" className="mt-2 h-40 w-full max-w-xs">
-        <polygon points={`${x0},${y0} ${x1},${y1} ${x2},${y2}`} fill="none" stroke="#8a6a3f" strokeWidth={2} />
+        <polygon points={`${x0},${y0} ${x1},${y1} ${x2},${y2}`} fill="none" stroke="var(--deep-sage)" strokeWidth={2} />
         <text x={(x0 + x1) / 2} y={y0 + 18} fontSize={13} textAnchor="middle">{legA}</text>
         <text x={x0 - 14} y={(y0 + y2) / 2} fontSize={13} textAnchor="middle">{legB}</text>
         <text x={(x1 + x2) / 2 + 10} y={(y1 + y2) / 2 - 4} fontSize={13} textAnchor="middle">?</text>
@@ -101,7 +101,7 @@ function DiagramView({ spec }: { spec: DiagramSpec }) {
           const y = 190 - h;
           return (
             <g key={b.label}>
-              <rect x={x} y={y} width={barWidth} height={h} fill="#b58a56" />
+              <rect x={x} y={y} width={barWidth} height={h} fill="var(--accent-sage)" />
               <text x={x + barWidth / 2} y={205} fontSize={10} textAnchor="middle">{b.label}</text>
               <text x={x + barWidth / 2} y={y - 4} fontSize={10} textAnchor="middle">{b.value}</text>
             </g>

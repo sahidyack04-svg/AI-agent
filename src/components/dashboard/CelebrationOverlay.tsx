@@ -41,7 +41,7 @@ export default function CelebrationOverlay({ title, onClose }: { title: string; 
       style={{ opacity: visible ? 1 : 0, pointerEvents: visible ? "auto" : "none" }}
       onClick={() => setVisible(false)}
     >
-      <div className="absolute inset-0 bg-[rgba(7,29,24,0.45)]" />
+      <div className="absolute inset-0 bg-[rgba(23,19,41,0.45)]" />
 
       {PETALS.map((p, i) => (
         <span

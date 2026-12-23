@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import { useSettings, resetSettingsCache, type Settings } from "@/hooks/useSettings";
 import { useSpeechSynthesis } from "@/hooks/useSpeechSynthesis";
-import { setTheme, type ThemeChoice } from "@/lib/theme";
+import { setAccent, setTheme, type AccentChoice, type ThemeChoice } from "@/lib/theme";
 import { isSpeechRecognitionSupported, isSpeechSynthesisSupported } from "@/lib/speech";
 import { INTEREST_CATALOG } from "@/lib/discoverySources";
 import { signOut, useSession } from "@/lib/authClient";
@@ -664,9 +664,23 @@ function PersonalisationSection() {
 }
 
 const THEME_OPTIONS: { value: ThemeChoice; label: string; bg: string; sidebar: string }[] = [
-  { value: "system", label: "Auto", bg: "linear-gradient(135deg, #F4EBDC 50%, #071D18 50%)", sidebar: "#2B1C14" },
-  { value: "light", label: "Light", bg: "#F4EBDC", sidebar: "#2B1C14" },
-  { value: "dark", label: "Dark", bg: "#071D18", sidebar: "#2B1C14" },
+  { value: "system", label: "Lavender Nebula", bg: "linear-gradient(135deg, #F8F6FC 50%, #171329 50%)", sidebar: "#171329" },
+  { value: "light", label: "Lavender Dream", bg: "#F8F6FC", sidebar: "#171329" },
+  { value: "dark", label: "Twilight Nebula", bg: "#171329", sidebar: "#171329" },
+];
+
+const ACCENT_OPTIONS: { value: AccentChoice; label: string; swatch: string }[] = [
+  { value: "lavender", label: "Lavender (default)", swatch: "linear-gradient(135deg, #514078, #8c6e82)" },
+  { value: "periwinkle", label: "Periwinkle", swatch: "linear-gradient(135deg, #4a5aa0, #6e7fbf)" },
+  { value: "mauve", label: "Dusty mauve", swatch: "linear-gradient(135deg, #6b4a5f, #8c6e82)" },
+  { value: "champagne", label: "Champagne", swatch: "linear-gradient(135deg, #a6824f, #cbb088)" },
+];
+
+const BACKDROP_OPTIONS: { value: NonNullable<Settings["galaxyIntensity"]>; label: string }[] = [
+  { value: "off", label: "Off" },
+  { value: "low", label: "Low" },
+  { value: "medium", label: "Medium" },
+  { value: "high", label: "High" },
 ];
 
 const LANGUAGES = [
@@ -885,27 +899,75 @@ export default function SettingsPanel({ onOpenWhatsApp }: { onOpenWhatsApp?: () 
         </div>
       </div>
 
-      <div className="space-y-2.5">
-        <p className="text-sm">Appearance</p>
-        <div className="grid grid-cols-3 gap-2.5">
-          {THEME_OPTIONS.map((opt) => (
-            <button
-              key={opt.value}
-              onClick={() => {
-                update({ theme: opt.value });
-                setTheme(opt.value);
-              }}
-              className={`rounded-[10px] border p-2 text-center transition-colors ${
-                settings.theme === opt.value ? "border-accent-sage bg-light-sage" : "border-card-border hover:bg-background"
-              }`}
-            >
-              <span className="flex h-10 w-full overflow-hidden rounded-md border border-card-border">
-                <span className="w-1/3" style={{ background: opt.sidebar }} />
-                <span className="flex-1" style={{ background: opt.bg }} />
-              </span>
-              <span className="mt-1.5 block text-xs font-medium text-foreground">{opt.label}</span>
-            </button>
-          ))}
+      <div className="space-y-4 border-t border-card-border pt-4">
+        <div>
+          <p className="text-sm">Theme Studio</p>
+          <p className="text-xs text-muted">Lavender Nebula is AIRA&apos;s identity — Lavender Dream by day, Twilight Nebula by night. Tune it below.</p>
+        </div>
+
+        <div className="space-y-1.5">
+          <p className="text-xs text-muted">Appearance</p>
+          <div className="grid grid-cols-3 gap-2.5">
+            {THEME_OPTIONS.map((opt) => (
+              <button
+                key={opt.value}
+                onClick={() => {
+                  update({ theme: opt.value });
+                  setTheme(opt.value);
+                }}
+                className={`rounded-[10px] border p-2 text-center transition-colors ${
+                  settings.theme === opt.value ? "border-accent-sage bg-light-sage" : "border-card-border hover:bg-background"
+                }`}
+              >
+                <span className="flex h-10 w-full overflow-hidden rounded-md border border-card-border">
+                  <span className="w-1/3" style={{ background: opt.sidebar }} />
+                  <span className="flex-1" style={{ background: opt.bg }} />
+                </span>
+                <span className="mt-1.5 block text-xs font-medium text-foreground">{opt.label}</span>
+              </button>
+            ))}
+          </div>
+        </div>
+
+        <div className="space-y-1.5">
+          <p className="text-xs text-muted">Accent</p>
+          <div className="grid grid-cols-4 gap-2">
+            {ACCENT_OPTIONS.map((opt) => (
+              <button
+                key={opt.value}
+                onClick={() => {
+                  update({ accentColor: opt.value });
+                  setAccent(opt.value);
+                }}
+                title={opt.label}
+                className={`flex flex-col items-center gap-1.5 rounded-[10px] border p-2 transition-colors ${
+                  (settings.accentColor ?? "lavender") === opt.value ? "border-accent-sage bg-light-sage" : "border-card-border hover:bg-background"
+                }`}
+              >
+                <span className="h-7 w-full rounded-md" style={{ background: opt.swatch }} />
+                <span className="block text-center text-[10px] leading-tight text-foreground">{opt.label}</span>
+              </button>
+            ))}
+          </div>
+        </div>
+
+        <div className="space-y-1.5">
+          <p className="text-xs text-muted">Background intensity (nebula backdrop)</p>
+          <div className="grid grid-cols-4 gap-2">
+            {BACKDROP_OPTIONS.map((opt) => (
+              <button
+                key={opt.value}
+                onClick={() => update({ galaxyIntensity: opt.value })}
+                className={`rounded-lg border px-2 py-1.5 text-xs transition-colors ${
+                  settings.galaxyIntensity === opt.value
+                    ? "border-accent-sage bg-gradient-to-br from-accent-sage to-accent-lavender text-white"
+                    : "border-card-border text-muted hover:text-foreground"
+                }`}
+              >
+                {opt.label}
+              </button>
+            ))}
+          </div>
         </div>
       </div>
 

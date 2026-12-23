@@ -93,13 +93,13 @@ export default function Sidebar({
 
   return (
     <aside
-      className={`wood-grain flex flex-col gap-4 rounded-2xl border border-sidebar-border p-3 text-sidebar-foreground lg:shrink-0 lg:p-4 ${
+      className={`sidebar-surface flex flex-col gap-4 rounded-2xl border border-sidebar-border p-3 text-sidebar-foreground lg:shrink-0 lg:p-4 ${
         collapsed ? "lg:w-[72px]" : "lg:w-60"
       }`}
     >
       <div className="flex items-center justify-between gap-2 px-1.5 pb-1 pt-1">
         <div className="flex items-center gap-2.5">
-          <LeafMark />
+          <SparkMark />
           {!collapsed && (
             <span
               className="bg-gradient-to-br from-accent-champagne to-accent-lavender bg-clip-text font-serif text-xl italic tracking-tight text-transparent"
@@ -138,7 +138,7 @@ export default function Sidebar({
                     ? "border-sidebar-border bg-sidebar-active font-medium text-sidebar-active-foreground"
                     : "border-transparent text-sidebar-muted hover:bg-sidebar-elevated hover:text-sidebar-foreground"
                 }`}
-                style={active === item.id ? { boxShadow: "0 0 0 1px rgba(199,125,77,0.25), 0 2px 10px -2px rgba(199,125,77,0.45)" } : undefined}
+                style={active === item.id ? { boxShadow: "0 0 0 1px rgba(110,127,191,0.3), 0 2px 10px -2px rgba(110,127,191,0.45)" } : undefined}
               >
                 <span className={active === item.id ? "opacity-100 text-accent-champagne" : "opacity-80"}>{item.icon}</span>
                 {!collapsed && <span className="whitespace-nowrap">{item.label}</span>}
@@ -172,8 +172,8 @@ export default function Sidebar({
 
         {!collapsed && (
           <div className="mt-2 hidden items-center gap-2 px-1.5 text-[11px] text-sidebar-muted lg:flex">
-            <LeafMark small />
-            <span>Calm, focused study.</span>
+            <SparkMark small />
+            <span>Calm, focused clarity.</span>
           </div>
         )}
       </div>
@@ -181,14 +181,14 @@ export default function Sidebar({
   );
 }
 
-// A restrained botanical mark for the wordmark/footer — a single stem, not a busy illustration.
-function LeafMark({ small = false }: { small?: boolean }) {
+// A restrained celestial mark for the wordmark/footer — a single four-point
+// spark, not a busy illustration.
+function SparkMark({ small = false }: { small?: boolean }) {
   const size = small ? 14 : 20;
   return (
     <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" className="shrink-0 opacity-90">
-      <path d="M12 21V8" strokeLinecap="round" />
-      <path d="M12 13c0-4 3-7 7-7-1 4-3 7-7 7Z" />
-      <path d="M12 17c0-3.5-2.5-6-6-6 .8 3.3 2.8 5.3 6 6Z" />
+      <path d="M12 2v6M12 16v6M2 12h6M16 12h6" strokeLinecap="round" />
+      <path d="M12 9a3 3 0 0 0 3 3 3 3 0 0 0-3 3 3 3 0 0 0-3-3 3 3 0 0 0 3-3Z" />
     </svg>
   );
 }

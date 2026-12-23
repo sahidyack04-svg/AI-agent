@@ -1,4 +1,4 @@
-// Tasteful, inline vector botanical decoration — never a stock photo. Purely
+// Tasteful, inline vector celestial decoration — never a stock photo. Purely
 // decorative (aria-hidden, pointer-events-none) and kept subtle enough to
 // never compete with real content or reduce text contrast.
 export default function BotanicalAccent({
@@ -27,22 +27,15 @@ export default function BotanicalAccent({
       fill="none"
     >
       <path
-        d="M10 150C40 120 50 80 40 40C70 60 95 55 110 25"
+        d="M15 145A110 110 0 0 0 125 35"
         stroke="var(--accent-sage)"
-        strokeWidth="1.5"
+        strokeWidth="1.1"
         strokeLinecap="round"
-        opacity="0.22"
+        opacity="0.2"
       />
-      <path
-        d="M40 40C55 45 65 60 62 78"
-        stroke="var(--accent-sage)"
-        strokeWidth="1.2"
-        strokeLinecap="round"
-        opacity="0.18"
-      />
-      <ellipse cx="38" cy="38" rx="9" ry="5" fill="var(--accent-sage)" opacity="0.16" transform="rotate(35 38 38)" />
-      <ellipse cx="22" cy="78" rx="8" ry="4.5" fill="var(--accent-sage)" opacity="0.14" transform="rotate(-20 22 78)" />
-      <ellipse cx="95" cy="48" rx="7" ry="4" fill="var(--accent-lavender)" opacity="0.16" transform="rotate(10 95 48)" />
+      <circle cx="15" cy="145" r="2.6" fill="var(--accent-sage)" opacity="0.2" />
+      <circle cx="62" cy="78" r="1.8" fill="var(--accent-periwinkle)" opacity="0.16" />
+      <circle cx="125" cy="35" r="2.2" fill="var(--accent-lavender)" opacity="0.18" />
     </svg>
   );
 }

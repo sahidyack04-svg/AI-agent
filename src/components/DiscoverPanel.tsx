@@ -83,7 +83,7 @@ function CardSkeleton() {
 
 function Card({ item, onAct }: { item: Item; onAct: Act }) {
   return (
-    <div className="group overflow-hidden rounded-2xl border border-card-border bg-card transition-shadow duration-300 hover:shadow-[0_8px_30px_-8px_rgba(91,139,255,0.3)]">
+    <div className="group overflow-hidden rounded-2xl border border-card-border bg-card transition-shadow duration-300 hover:shadow-[0_8px_30px_-8px_rgba(110,127,191,0.35)]">
       <Thumb item={item} className="aspect-[16/10] w-full" />
       <div className="space-y-2 p-4">
         <div className="flex items-center justify-between">

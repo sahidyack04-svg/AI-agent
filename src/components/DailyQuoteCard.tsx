@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import { getDailyQuote } from "@/lib/dailyQuotes";
 
-function CornerSprig({ flip = false }: { flip?: boolean }) {
+function CornerSpark({ flip = false }: { flip?: boolean }) {
   return (
     <svg
       aria-hidden
@@ -14,9 +14,8 @@ function CornerSprig({ flip = false }: { flip?: boolean }) {
       className="absolute top-2 opacity-70"
       style={{ left: flip ? undefined : 8, right: flip ? 8 : undefined, transform: flip ? "scaleX(-1)" : undefined }}
     >
-      <path d="M4 30C14 24 19 16 17 5" stroke="var(--muted-gold)" strokeWidth="1" strokeLinecap="round" />
-      <ellipse cx="14" cy="14" rx="4.5" ry="2.4" fill="var(--muted-gold)" opacity="0.6" transform="rotate(35 14 14)" />
-      <ellipse cx="8" cy="22" rx="4" ry="2.1" fill="var(--accent-sage)" opacity="0.55" transform="rotate(10 8 22)" />
+      <path d="M17 4v8M17 22v8M4 17h8M22 17h8" stroke="var(--muted-gold)" strokeWidth="0.9" strokeLinecap="round" opacity="0.6" />
+      <circle cx="17" cy="17" r="2.4" fill="var(--accent-sage)" opacity="0.5" />
     </svg>
   );
 }
@@ -35,18 +34,15 @@ export default function DailyQuoteCard() {
       <p className="mb-3 text-center text-[10px] font-semibold uppercase tracking-[0.2em] text-muted-gold">
         Today&apos;s Inspiration
       </p>
-      <div className="parchment-surface relative overflow-hidden px-6 py-5">
-        <CornerSprig />
-        <CornerSprig flip />
-        <p
-          className="mx-auto max-w-lg text-center font-serif text-base italic leading-relaxed"
-          style={{ color: "var(--parchment-ink)" }}
-        >
+      <div className="mist-surface relative overflow-hidden px-6 py-5">
+        <CornerSpark />
+        <CornerSpark flip />
+        <p className="mx-auto max-w-lg text-center font-serif text-base italic leading-relaxed text-foreground">
           <span aria-hidden className="mr-1 text-muted-gold">&ldquo;</span>
           {quote.text}
           <span aria-hidden className="ml-1 text-muted-gold">&rdquo;</span>
         </p>
-        <p className="mt-2.5 text-center text-xs" style={{ color: "var(--parchment-ink-muted)" }}>
+        <p className="mt-2.5 text-center text-xs text-text-secondary">
           — {quote.author ?? "AIRA Daily Inspiration"}
         </p>
       </div>

@@ -52,6 +52,7 @@ export type Settings = {
   leaderboardOptIn: boolean;
   realtimeVoiceEnabled: boolean;
   briefingSections: string | null;
+  accentColor: "lavender" | "periwinkle" | "mauve" | "champagne" | null;
 };
 
 const DEFAULTS: Settings = {
@@ -104,6 +105,7 @@ const DEFAULTS: Settings = {
   leaderboardOptIn: false,
   realtimeVoiceEnabled: false,
   briefingSections: null,
+  accentColor: null,
 };
 
 // Every useSettings() call shares this module-scoped store instead of fetching

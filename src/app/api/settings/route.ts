@@ -225,10 +225,15 @@ async function handlePut(req: Request): Promise<Response> {
     "leaderboardOptIn",
     "realtimeVoiceEnabled",
     "briefingSections",
+    "accentColor",
   ] as const;
 
   const EXPLANATION_STYLES = ["simple", "detailed", "balanced"];
   const RESPONSE_LENGTHS = ["short", "medium", "long"];
+  const ACCENT_COLORS = ["lavender", "periwinkle", "mauve", "champagne"];
+  if ("accentColor" in body && body.accentColor !== null && !ACCENT_COLORS.includes(String(body.accentColor))) {
+    return Response.json({ error: `accentColor must be one of ${ACCENT_COLORS.join(", ")} or null` }, { status: 400 });
+  }
   if ("explanationStyle" in body && body.explanationStyle !== null && !EXPLANATION_STYLES.includes(String(body.explanationStyle))) {
     return Response.json({ error: `explanationStyle must be one of ${EXPLANATION_STYLES.join(", ")} or null` }, { status: 400 });
   }
