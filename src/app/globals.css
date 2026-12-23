@@ -70,13 +70,22 @@
      always at low opacity over the Lavender Nebula base. Never used for
      text/background/interactive elements, so — like --chart-series-* above —
      these don't need separate light/dark variants. */
-  --season-icy-blue: #afc9e8;
-  --season-champagne-light: #e8d4ae;
-  --season-diya-amber: #e3a857;
-  --season-kolam-gold: #d9b35c;
-  --season-blossom-pink: #e3b8ce;
-  --season-rain-blue: #7e95c9;
-  --season-leaf-amber: #c98a4b;
+  /* Light-mode values are deliberately deeper/more saturated than the dark
+     ones below — a pale icy blue or pale champagne photographs as basically
+     invisible against the pearl/mist background, the exact bug that made
+     winter snow and festival lights disappear in Lavender Dream. */
+  --season-icy-blue: #4f6fa8;
+  --season-champagne-light: #ad8a4e;
+  --season-diya-amber: #c27a1e;
+  --season-kolam-gold: #a3802e;
+  --season-blossom-pink: #c06d96;
+  --season-rain-blue: #4a5fa0;
+  --season-leaf-amber: #9c5f28;
+
+  /* The galaxy-star dot color used to be a hardcoded #ffffff — invisible
+     against a pale pearl background. Theme-aware so stars read against
+     whichever background is actually behind them. */
+  --star-color: #514078;
 }
 
 :root[data-theme="dark"] {
@@ -121,6 +130,15 @@
   --chart-series-6: #008300;
   --chart-series-7: #9085e9;
   --chart-series-8: #e66767;
+
+  --season-icy-blue: #afc9e8;
+  --season-champagne-light: #e8d4ae;
+  --season-diya-amber: #e3a857;
+  --season-kolam-gold: #d9b35c;
+  --season-blossom-pink: #e3b8ce;
+  --season-rain-blue: #7e95c9;
+  --season-leaf-amber: #c98a4b;
+  --star-color: #ffffff;
 }
 
 /* Auto mode: when the user hasn't explicitly picked light/dark (no data-theme
@@ -170,6 +188,15 @@
     --chart-series-6: #008300;
     --chart-series-7: #9085e9;
     --chart-series-8: #e66767;
+
+    --season-icy-blue: #afc9e8;
+    --season-champagne-light: #e8d4ae;
+    --season-diya-amber: #e3a857;
+    --season-kolam-gold: #d9b35c;
+    --season-blossom-pink: #e3b8ce;
+    --season-rain-blue: #7e95c9;
+    --season-leaf-amber: #c98a4b;
+    --star-color: #ffffff;
   }
 }
 
@@ -300,7 +327,7 @@ body {
 .galaxy-bg {
   position: fixed;
   inset: 0;
-  z-index: -1;
+  z-index: 0;
   overflow: hidden;
   background: var(--background);
   pointer-events: none;
@@ -309,7 +336,10 @@ body {
 .galaxy-star {
   position: absolute;
   border-radius: 9999px;
-  background: #ffffff;
+  /* Was a hardcoded #ffffff — invisible against the pearl/mist light
+     background, the single biggest reason the backdrop looked like it
+     wasn't rendering at all in Lavender Dream. */
+  background: var(--star-color);
   animation: star-twinkle var(--star-duration, 3s) ease-in-out infinite;
   animation-delay: var(--star-delay, 0s);
 }

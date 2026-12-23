@@ -90,10 +90,10 @@ export default function CornerMotifLayer({ motif, color }: { motif: CornerMotif;
   const Motif = MOTIFS[motif];
   return (
     <div aria-hidden className="pointer-events-none fixed inset-0 z-0 overflow-hidden">
-      <svg className="absolute -right-2 top-6 opacity-[0.2]" width="76" height="76" viewBox="0 0 76 76" fill="none">
+      <svg className="absolute -right-2 top-6 opacity-[0.42]" width="104" height="104" viewBox="0 0 76 76" fill="none">
         <Motif color={color} />
       </svg>
-      <svg className="absolute -left-2 bottom-8 opacity-[0.2]" width="76" height="76" viewBox="0 0 76 76" fill="none" style={{ transform: "scaleX(-1)" }}>
+      <svg className="absolute -left-2 bottom-8 opacity-[0.42]" width="104" height="104" viewBox="0 0 76 76" fill="none" style={{ transform: "scaleX(-1)" }}>
         <Motif color={color} />
       </svg>
     </div>
