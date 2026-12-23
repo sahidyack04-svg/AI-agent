@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { Geist, Geist_Mono, Fraunces } from "next/font/google";
 import "./globals.css";
 import BotanicalFrame from "@/components/BotanicalFrame";
-import NebulaBackdrop from "@/components/NebulaBackdrop";
+import SeasonalAtmosphere from "@/components/SeasonalAtmosphere";
 
 const geistSans = Geist({
   variable: "--font-geist-sans",
@@ -67,7 +67,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
         <script dangerouslySetInnerHTML={{ __html: THEME_SCRIPT }} />
       </head>
       <body className="min-h-full flex flex-col" suppressHydrationWarning>
-        <NebulaBackdrop />
+        <SeasonalAtmosphere />
         <BotanicalFrame />
         <div className="relative z-10 flex min-h-full flex-1 flex-col">{children}</div>
       </body>

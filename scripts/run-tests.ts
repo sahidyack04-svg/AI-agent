@@ -40,6 +40,7 @@ import * as weeklyReview from "./tests/weekly-review.test";
 import * as skills from "./tests/skills.test";
 import * as suggestedActions from "./tests/suggested-actions.test";
 import * as dailyBriefing from "./tests/daily-briefing.test";
+import * as seasonalThemes from "./tests/seasonal-themes.test";
 import { setupTestUsers, teardownTestUsers } from "./tests/testUsers";
 
 type TestFn = () => void | Promise<void>;
@@ -96,6 +97,7 @@ async function main() {
   skills.run(harness);
   suggestedActions.run(harness);
   dailyBriefing.run(harness);
+  seasonalThemes.run(harness);
 
   for (const { name, fn } of queue) {
     try {

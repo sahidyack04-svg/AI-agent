@@ -64,6 +64,19 @@
   --chart-series-6: #008300;
   --chart-series-7: #4a3aa7;
   --chart-series-8: #e34948;
+
+  /* Living Seasonal Atmosphere — decorative-only tints used exclusively by
+     the seasonal particle/glow/corner-motif layers (src/components/seasonal/),
+     always at low opacity over the Lavender Nebula base. Never used for
+     text/background/interactive elements, so — like --chart-series-* above —
+     these don't need separate light/dark variants. */
+  --season-icy-blue: #afc9e8;
+  --season-champagne-light: #e8d4ae;
+  --season-diya-amber: #e3a857;
+  --season-kolam-gold: #d9b35c;
+  --season-blossom-pink: #e3b8ce;
+  --season-rain-blue: #7e95c9;
+  --season-leaf-amber: #c98a4b;
 }
 
 :root[data-theme="dark"] {
@@ -313,6 +326,56 @@ body {
   .animate-orb-speaking, .animate-ring, .animate-spin-slow, .animate-wave-bar,
   .animate-orb-connecting, .animate-orb-interrupted {
     animation: none !important;
+  }
+}
+
+/* ---- Living Seasonal Atmosphere — reusable particle/glow layers ---- */
+
+@keyframes particle-fall {
+  0% { transform: translate3d(0, -8vh, 0) rotate(var(--fall-rotate-start, 0deg)); opacity: 0; }
+  8% { opacity: 1; }
+  92% { opacity: 1; }
+  100% { transform: translate3d(var(--fall-drift, 0px), 106vh, 0) rotate(var(--fall-rotate-end, 0deg)); opacity: 0; }
+}
+
+@keyframes glow-flicker {
+  0%, 100% { opacity: 0.55; transform: scale(1); }
+  45% { opacity: 1; transform: scale(1.1); }
+  60% { opacity: 0.75; transform: scale(0.97); }
+}
+
+.seasonal-particle-field, .seasonal-glow-field {
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.seasonal-particle {
+  position: absolute;
+  top: 0;
+  opacity: 0.8;
+  animation: particle-fall var(--fall-duration, 9s) linear infinite;
+  animation-delay: var(--fall-delay, 0s);
+}
+
+.seasonal-glow-dot {
+  position: absolute;
+  border-radius: 9999px;
+  animation: glow-flicker var(--glow-duration, 2.4s) ease-in-out infinite;
+  animation-delay: var(--glow-delay, 0s);
+}
+
+.seasonal-particle-field.is-paused .seasonal-particle,
+.seasonal-glow-field.is-paused .seasonal-glow-dot {
+  animation-play-state: paused;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .seasonal-particle, .seasonal-glow-dot {
+    animation: none !important;
+    opacity: 0.5 !important;
   }
 }
 

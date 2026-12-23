@@ -226,6 +226,11 @@ async function handlePut(req: Request): Promise<Response> {
     "realtimeVoiceEnabled",
     "briefingSections",
     "accentColor",
+    "seasonalModeEnabled",
+    "festivalDecorationsEnabled",
+    "animationIntensity",
+    "manualSeasonalTheme",
+    "festivalRegion",
   ] as const;
 
   const EXPLANATION_STYLES = ["simple", "detailed", "balanced"];
@@ -233,6 +238,18 @@ async function handlePut(req: Request): Promise<Response> {
   const ACCENT_COLORS = ["lavender", "periwinkle", "mauve", "champagne"];
   if ("accentColor" in body && body.accentColor !== null && !ACCENT_COLORS.includes(String(body.accentColor))) {
     return Response.json({ error: `accentColor must be one of ${ACCENT_COLORS.join(", ")} or null` }, { status: 400 });
+  }
+  const INTENSITIES = ["off", "low", "medium", "high"];
+  if ("animationIntensity" in body && !INTENSITIES.includes(String(body.animationIntensity))) {
+    return Response.json({ error: `animationIntensity must be one of ${INTENSITIES.join(", ")}` }, { status: 400 });
+  }
+  const SEASONAL_THEMES = ["auto", "default", "winter", "christmas", "new_year", "spring", "summer", "monsoon", "autumn", "diwali", "pongal"];
+  if ("manualSeasonalTheme" in body && body.manualSeasonalTheme !== null && !SEASONAL_THEMES.includes(String(body.manualSeasonalTheme))) {
+    return Response.json({ error: `manualSeasonalTheme must be one of ${SEASONAL_THEMES.join(", ")} or null` }, { status: 400 });
+  }
+  const FESTIVAL_REGIONS = ["everywhere", "global"];
+  if ("festivalRegion" in body && body.festivalRegion !== null && !FESTIVAL_REGIONS.includes(String(body.festivalRegion))) {
+    return Response.json({ error: `festivalRegion must be one of ${FESTIVAL_REGIONS.join(", ")} or null` }, { status: 400 });
   }
   if ("explanationStyle" in body && body.explanationStyle !== null && !EXPLANATION_STYLES.includes(String(body.explanationStyle))) {
     return Response.json({ error: `explanationStyle must be one of ${EXPLANATION_STYLES.join(", ")} or null` }, { status: 400 });

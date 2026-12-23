@@ -53,6 +53,11 @@ export type Settings = {
   realtimeVoiceEnabled: boolean;
   briefingSections: string | null;
   accentColor: "lavender" | "periwinkle" | "mauve" | "champagne" | null;
+  seasonalModeEnabled: boolean;
+  festivalDecorationsEnabled: boolean;
+  animationIntensity: "off" | "low" | "medium" | "high";
+  manualSeasonalTheme: string | null;
+  festivalRegion: "everywhere" | "global" | null;
 };
 
 const DEFAULTS: Settings = {
@@ -106,6 +111,11 @@ const DEFAULTS: Settings = {
   realtimeVoiceEnabled: false,
   briefingSections: null,
   accentColor: null,
+  seasonalModeEnabled: true,
+  festivalDecorationsEnabled: true,
+  animationIntensity: "medium",
+  manualSeasonalTheme: null,
+  festivalRegion: null,
 };
 
 // Every useSettings() call shares this module-scoped store instead of fetching

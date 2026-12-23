@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { useSettings, resetSettingsCache, type Settings } from "@/hooks/useSettings";
 import { useSpeechSynthesis } from "@/hooks/useSpeechSynthesis";
 import { setAccent, setTheme, type AccentChoice, type ThemeChoice } from "@/lib/theme";
+import { SEASONAL_THEME_CONFIG, SEASONAL_THEME_IDS } from "@/lib/seasonalThemes";
 import { isSpeechRecognitionSupported, isSpeechSynthesisSupported } from "@/lib/speech";
 import { INTEREST_CATALOG } from "@/lib/discoverySources";
 import { signOut, useSession } from "@/lib/authClient";
@@ -683,6 +684,23 @@ const BACKDROP_OPTIONS: { value: NonNullable<Settings["galaxyIntensity"]>; label
   { value: "high", label: "High" },
 ];
 
+const ANIMATION_OPTIONS: { value: Settings["animationIntensity"]; label: string }[] = [
+  { value: "off", label: "Off" },
+  { value: "low", label: "Low" },
+  { value: "medium", label: "Medium" },
+  { value: "high", label: "High" },
+];
+
+const MANUAL_THEME_OPTIONS: { value: string; label: string }[] = [
+  { value: "auto", label: "Auto" },
+  ...SEASONAL_THEME_IDS.map((id) => ({ value: id, label: id === "default" ? "None" : SEASONAL_THEME_CONFIG[id].label })),
+];
+
+const FESTIVAL_REGION_OPTIONS: { value: "everywhere" | "global"; label: string }[] = [
+  { value: "everywhere", label: "Everywhere" },
+  { value: "global", label: "Global only" },
+];
+
 const LANGUAGES = [
   { code: "en-US", label: "English (US)" },
   { code: "en-GB", label: "English (UK)" },
@@ -713,6 +731,21 @@ export default function SettingsPanel({ onOpenWhatsApp }: { onOpenWhatsApp?: () 
   useEffect(() => {
     setHelpWithDraft(settings.helpWith ?? "");
   }, [settings.helpWith]);
+
+  function restoreDefaults() {
+    update({
+      theme: "system",
+      accentColor: null,
+      galaxyIntensity: "medium",
+      seasonalModeEnabled: true,
+      festivalDecorationsEnabled: true,
+      animationIntensity: "medium",
+      manualSeasonalTheme: null,
+      festivalRegion: null,
+    });
+    setTheme("system");
+    setAccent(null);
+  }
 
   const CONTEXT_OPTIONS = [
     { value: "student", label: "Student" },
@@ -971,6 +1004,90 @@ export default function SettingsPanel({ onOpenWhatsApp }: { onOpenWhatsApp?: () 
         </div>
       </div>
 
+      <div className="space-y-4 border-t border-card-border pt-4">
+        <div>
+          <p className="text-sm">Seasonal Atmosphere</p>
+          <p className="text-xs text-muted">AIRA&apos;s backdrop shifts with the calendar — winter and Christmas in December, Diwali, Pongal, and the seasons between — always layered on Lavender Nebula, never replacing it.</p>
+        </div>
+
+        <div className="flex items-center justify-between">
+          <div>
+            <p className="text-sm">Automatic seasonal mode</p>
+            <p className="text-xs text-muted">Let the backdrop follow today&apos;s date.</p>
+          </div>
+          <Toggle checked={settings.seasonalModeEnabled} onChange={(v) => update({ seasonalModeEnabled: v })} />
+        </div>
+
+        <div className="flex items-center justify-between">
+          <div>
+            <p className="text-sm">Festival decorations</p>
+            <p className="text-xs text-muted">Christmas, Diwali, Pongal, and New Year accents around festival dates.</p>
+          </div>
+          <Toggle checked={settings.festivalDecorationsEnabled} onChange={(v) => update({ festivalDecorationsEnabled: v })} />
+        </div>
+
+        <div className="space-y-1.5">
+          <p className="text-xs text-muted">Animation intensity</p>
+          <div className="grid grid-cols-4 gap-2">
+            {ANIMATION_OPTIONS.map((opt) => (
+              <button
+                key={opt.value}
+                onClick={() => update({ animationIntensity: opt.value })}
+                className={`rounded-lg border px-2 py-1.5 text-xs transition-colors ${
+                  settings.animationIntensity === opt.value
+                    ? "border-accent-sage bg-gradient-to-br from-accent-sage to-accent-lavender text-white"
+                    : "border-card-border text-muted hover:text-foreground"
+                }`}
+              >
+                {opt.label}
+              </button>
+            ))}
+          </div>
+        </div>
+
+        <div className="space-y-1.5">
+          <p className="text-xs text-muted">Manual theme — overrides automatic detection; the backdrop behind this panel updates live as you pick</p>
+          <div className="grid grid-cols-3 gap-2 sm:grid-cols-4">
+            {MANUAL_THEME_OPTIONS.map((opt) => {
+              const active = (settings.manualSeasonalTheme ?? "auto") === opt.value;
+              return (
+                <button
+                  key={opt.value}
+                  onClick={() => update({ manualSeasonalTheme: opt.value === "auto" ? null : opt.value })}
+                  className={`rounded-lg border px-2 py-1.5 text-xs transition-colors ${
+                    active ? "border-accent-sage bg-gradient-to-br from-accent-sage to-accent-lavender text-white" : "border-card-border text-muted hover:text-foreground"
+                  }`}
+                >
+                  {opt.label}
+                </button>
+              );
+            })}
+          </div>
+        </div>
+
+        <div className="space-y-1.5">
+          <p className="text-xs text-muted">Festival region</p>
+          <div className="grid grid-cols-2 gap-2">
+            {FESTIVAL_REGION_OPTIONS.map((opt) => (
+              <button
+                key={opt.value}
+                onClick={() => update({ festivalRegion: opt.value === "everywhere" ? null : opt.value })}
+                className={`rounded-lg border px-2 py-1.5 text-xs transition-colors ${
+                  (settings.festivalRegion ?? "everywhere") === opt.value
+                    ? "border-accent-sage bg-gradient-to-br from-accent-sage to-accent-lavender text-white"
+                    : "border-card-border text-muted hover:text-foreground"
+                }`}
+              >
+                {opt.label}
+              </button>
+            ))}
+          </div>
+        </div>
+
+        <button onClick={restoreDefaults} className="rounded-lg border border-card-border px-3 py-1.5 text-xs text-muted hover:bg-background hover:text-foreground">
+          Restore default appearance
+        </button>
+      </div>
 
       <div className="border-t border-card-border pt-4">
         <p className="text-sm">Voice capabilities in this browser</p>

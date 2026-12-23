@@ -570,6 +570,14 @@ model Settings {
   // violet/lavender gradient ("lavender" | "periwinkle" | "mauve" |
   // "champagne"); null means the stylesheet default (no override).
   accentColor String?
+
+  // Living Seasonal Atmosphere — see src/lib/seasonalThemes.ts for the
+  // resolution logic these feed into.
+  seasonalModeEnabled       Boolean @default(true)
+  festivalDecorationsEnabled Boolean @default(true)
+  animationIntensity        String  @default("medium") // "off" | "low" | "medium" | "high"
+  manualSeasonalTheme       String? // null/"auto" = automatic; "default" = force plain; else a SeasonalThemeId
+  festivalRegion            String? // null/"everywhere" = include India-specific festivals; "global" = suppress them
 }
 
 // Phase 10 — contacts explicitly approved by the WhatsApp account owner
