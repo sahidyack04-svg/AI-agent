@@ -1069,6 +1069,13 @@ export default function SettingsPanel({ onOpenWhatsApp }: { onOpenWhatsApp?: () 
                 Clear
               </button>
             )}
+            <button
+              type="button"
+              onClick={() => window.dispatchEvent(new CustomEvent("aira-preview-birthday"))}
+              className="rounded-lg border border-card-border px-3 py-1.5 text-xs text-muted hover:bg-background hover:text-foreground"
+            >
+              Preview birthday celebration
+            </button>
           </div>
         </div>
 

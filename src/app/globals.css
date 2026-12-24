@@ -273,6 +273,16 @@ body {
   font-family: var(--font-sans), Arial, Helvetica, sans-serif;
 }
 
+/* Applies to every bg-card/bg-card-secondary surface in the app — Dashboard
+   panels, Settings, chat bubbles, modals — with zero per-component edits.
+   Inert by default (none); set by applySeasonalSurface() in
+   src/lib/seasonalSurface.ts whenever a non-"default" season/festival theme
+   is active, so cards pick up a soft glass blur site-wide from one place. */
+.bg-card, .bg-card-secondary {
+  backdrop-filter: var(--surface-blur, none);
+  -webkit-backdrop-filter: var(--surface-blur, none);
+}
+
 @keyframes orb-idle-pulse {
   0%, 100% { transform: scale(1); box-shadow: 0 0 32px 6px rgba(110, 127, 191, 0.28); }
   50% { transform: scale(1.02); box-shadow: 0 0 44px 10px rgba(169, 155, 207, 0.32); }
@@ -469,6 +479,20 @@ body {
   100% { transform: scale(1); }
 }
 .animate-heart-bloom { animation: heart-bloom 0.55s ease-out; }
+
+@keyframes balloon-rise {
+  0% { transform: translateY(0) rotate(var(--balloon-tilt, -4deg)); opacity: 0; }
+  10% { opacity: 0.95; }
+  90% { opacity: 0.95; }
+  100% { transform: translateY(-130vh) rotate(var(--balloon-tilt-end, 4deg)); opacity: 0; }
+}
+.animate-balloon-rise {
+  animation: balloon-rise var(--balloon-duration, 9s) ease-in-out var(--balloon-delay, 0s) infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-balloon-rise { animation: none !important; opacity: 0 !important; }
+}
 
 @keyframes banner-slide-in {
   from { transform: translateY(-8px); opacity: 0; }

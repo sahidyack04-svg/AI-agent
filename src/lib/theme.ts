@@ -33,7 +33,9 @@ const ACCENT_PRESETS: Record<Exclude<AccentChoice, "lavender">, { light: [string
   champagne: { light: ["#a6824f", "#cbb088"], dark: ["#cbb088", "#e3cba0"] },
 };
 
-function resolvedIsDark(): boolean {
+/** Exported so other theme-adjacent modules (e.g. seasonalSurface.ts) don't
+ * duplicate the same light/dark resolution logic. */
+export function resolvedIsDark(): boolean {
   const explicit = document.documentElement.getAttribute("data-theme");
   if (explicit === "dark") return true;
   if (explicit === "light") return false;

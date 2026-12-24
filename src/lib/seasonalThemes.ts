@@ -67,13 +67,23 @@ export type MomentConfig = {
   countdownTo?: { month: number; day: number };
 };
 
+export type GroundShape = "snow_hills" | "warm_glow" | "meadow" | "rain_haze";
+
 export type SeasonalThemeConfig = {
   label: string;
   particles?: { shape: ParticleShape; color: string; count: LayerCount; speed: "slow" | "medium" | "fast" };
   glow?: { color: string; pattern: GlowPattern; count: LayerCount };
   cornerMotif?: CornerMotif;
-  /** CSS custom property carrying this theme's subtle overlay tint. */
+  /** CSS custom property carrying this theme's subtle overlay tint — also
+   * used as the full-viewport sky-wash color (NebulaBackdrop) and the
+   * card/sidebar surface tint (applySeasonalSurface), so one color drives
+   * the whole app's look for this theme, not just a small decoration. */
   tintVar?: string;
+  /** A full-width ground silhouette band (GroundScene), one of 4 shared
+   * shapes — this plus the sky wash is what makes the theme read as an
+   * actual scene instead of corner decoration. Omitted for restrained
+   * themes where a literal ground doesn't fit. */
+  ground?: GroundShape;
   moment?: MomentConfig;
 };
 
@@ -87,6 +97,7 @@ export const SEASONAL_THEME_CONFIG: Record<SeasonalThemeId, SeasonalThemeConfig>
     particles: { shape: "snow", color: "var(--season-icy-blue)", count: "medium", speed: "slow" },
     cornerMotif: "snow_branch",
     tintVar: "--season-icy-blue",
+    ground: "snow_hills",
   },
   christmas: {
     label: "Christmas",
@@ -94,6 +105,7 @@ export const SEASONAL_THEME_CONFIG: Record<SeasonalThemeId, SeasonalThemeConfig>
     glow: { color: "var(--season-champagne-light)", pattern: "garland", count: "medium" },
     cornerMotif: "snow_branch",
     tintVar: "--season-champagne-light",
+    ground: "snow_hills",
     moment: {
       greeting: "Merry Christmas, {name} — wishing you a warm, peaceful day.",
       widget: "snow_globe",
@@ -106,6 +118,7 @@ export const SEASONAL_THEME_CONFIG: Record<SeasonalThemeId, SeasonalThemeConfig>
     label: "New Year",
     glow: { color: "var(--season-champagne-light)", pattern: "scattered", count: "low" },
     tintVar: "--season-champagne-light",
+    ground: "warm_glow",
     moment: {
       greeting: "Happy New Year, {name} — here's to a fresh start.",
       widget: "countdown_fireworks",
@@ -119,28 +132,33 @@ export const SEASONAL_THEME_CONFIG: Record<SeasonalThemeId, SeasonalThemeConfig>
     particles: { shape: "petal", color: "var(--season-blossom-pink)", count: "low", speed: "medium" },
     cornerMotif: "blossom_branch",
     tintVar: "--season-blossom-pink",
+    ground: "meadow",
   },
   summer: {
     label: "Summer",
     cornerMotif: "sun_leaf",
     tintVar: "--season-leaf-amber",
+    ground: "warm_glow",
   },
   monsoon: {
     label: "Monsoon",
     particles: { shape: "rain", color: "var(--season-rain-blue)", count: "medium", speed: "fast" },
     tintVar: "--season-rain-blue",
+    ground: "rain_haze",
   },
   autumn: {
     label: "Autumn",
     particles: { shape: "leaf", color: "var(--season-leaf-amber)", count: "low", speed: "medium" },
     cornerMotif: "sun_leaf",
     tintVar: "--season-leaf-amber",
+    ground: "warm_glow",
   },
   diwali: {
     label: "Diwali",
     glow: { color: "var(--season-diya-amber)", pattern: "scattered", count: "medium" },
     cornerMotif: "kolam",
     tintVar: "--season-diya-amber",
+    ground: "warm_glow",
     moment: {
       greeting: "Happy Diwali, {name} — may your day glow with light.",
       widget: "diya_lighting",
@@ -153,6 +171,7 @@ export const SEASONAL_THEME_CONFIG: Record<SeasonalThemeId, SeasonalThemeConfig>
     glow: { color: "var(--season-kolam-gold)", pattern: "scattered", count: "low" },
     cornerMotif: "sugarcane",
     tintVar: "--season-kolam-gold",
+    ground: "warm_glow",
     moment: {
       greeting: "Happy Pongal, {name} — here's to a joyful harvest season.",
       widget: "pongal_pot",
@@ -165,6 +184,7 @@ export const SEASONAL_THEME_CONFIG: Record<SeasonalThemeId, SeasonalThemeConfig>
     particles: { shape: "petal", color: "var(--season-rose-red)", count: "low", speed: "medium" },
     cornerMotif: "blossom_branch",
     tintVar: "--season-rose-red",
+    ground: "meadow",
     moment: {
       greeting: "Happy Valentine's Day, {name} — sending warm thoughts your way.",
       widget: "heart_bloom",
@@ -177,6 +197,7 @@ export const SEASONAL_THEME_CONFIG: Record<SeasonalThemeId, SeasonalThemeConfig>
     particles: { shape: "petal", color: "var(--season-holi-magenta)", count: "medium", speed: "medium" },
     cornerMotif: "kolam",
     tintVar: "--season-holi-magenta",
+    ground: "meadow",
     moment: {
       greeting: "Happy Holi, {name} — may your day be full of colour.",
       widget: "color_splash",
@@ -194,23 +215,27 @@ export const SEASONAL_THEME_CONFIG: Record<SeasonalThemeId, SeasonalThemeConfig>
     particles: { shape: "petal", color: "var(--season-onam-gold)", count: "low", speed: "medium" },
     cornerMotif: "blossom_branch",
     tintVar: "--season-onam-gold",
+    ground: "meadow",
   },
   navaratri: {
     label: "Navaratri",
     glow: { color: "var(--season-navaratri-crimson)", pattern: "scattered", count: "medium" },
     cornerMotif: "kolam",
     tintVar: "--season-navaratri-crimson",
+    ground: "warm_glow",
   },
   halloween: {
     label: "Halloween",
     particles: { shape: "leaf", color: "var(--season-halloween-ember)", count: "low", speed: "medium" },
     cornerMotif: "sun_leaf",
     tintVar: "--season-halloween-ember",
+    ground: "warm_glow",
   },
   easter: {
     label: "Easter",
     particles: { shape: "petal", color: "var(--season-easter-pastel)", count: "low", speed: "medium" },
     cornerMotif: "blossom_branch",
+    ground: "meadow",
     tintVar: "--season-easter-pastel",
   },
 };

@@ -37,11 +37,15 @@ function seededNebulae(count: number) {
   }));
 }
 
-/** Ambient nebula backdrop — very faint stars + drifting violet nebula
- * blobs, intensity controlled by Settings.galaxyIntensity (Theme Studio).
- * Reuses the .galaxy-bg/.galaxy-star/.galaxy-nebula CSS already defined in
- * globals.css (including its prefers-reduced-motion guard). */
-export default function NebulaBackdrop() {
+/** Ambient nebula backdrop — a full-viewport sky-wash tinted toward the
+ * active theme (so the page looks different the instant it loads, not
+ * just at the edges), plus the original faint stars + drifting nebula
+ * blobs on top for texture. Intensity controlled by Settings.galaxyIntensity
+ * (Theme Studio). Reuses the .galaxy-bg/.galaxy-star/.galaxy-nebula CSS
+ * already defined in globals.css (including its prefers-reduced-motion
+ * guard). `tintVar` is the active theme's own tint CSS var — omit it for
+ * the plain Lavender Nebula look. */
+export default function NebulaBackdrop({ tintVar }: { tintVar?: string } = {}) {
   const { settings } = useSettings();
   const intensity = settings.galaxyIntensity;
 
@@ -53,6 +57,12 @@ export default function NebulaBackdrop() {
 
   return (
     <div className="galaxy-bg" aria-hidden>
+      {tintVar && (
+        <div
+          className="absolute inset-0"
+          style={{ background: `linear-gradient(180deg, transparent 0%, var(${tintVar}) 100%)`, opacity: 0.22 }}
+        />
+      )}
       {nebulae.map((n, i) => (
         <span
           key={`nebula-${i}`}
