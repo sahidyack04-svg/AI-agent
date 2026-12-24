@@ -24,6 +24,7 @@ import AcademicPreviewPanel from "@/components/dashboard/AcademicPreviewPanel";
 import SchedulePreviewPanel from "@/components/dashboard/SchedulePreviewPanel";
 import StreakPanel from "@/components/dashboard/StreakPanel";
 import LeaderboardPreviewPanel from "@/components/dashboard/LeaderboardPreviewPanel";
+import SeasonalSpotlightCard from "@/components/dashboard/SeasonalSpotlightCard";
 
 type Subject = { id: number; name: string };
 type TimetableEntry = {
@@ -193,6 +194,9 @@ export default function Dashboard({
 
       {/* 3. Daily quote */}
       <DailyQuoteCard />
+
+      {/* 3b. Seasonal spotlight — only renders during an active AIRA Moment */}
+      <SeasonalSpotlightCard />
 
       {/* 4. AIRA daily planning conversation (morning or evening, whichever applies) */}
       <DailyCheckInCard tasks={tasks} refreshTasks={refreshTasks} />

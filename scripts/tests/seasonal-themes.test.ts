@@ -3,7 +3,7 @@
 // override hierarchy using fixed dates, per the "use test dates to verify
 // future festivals without changing the actual system date" requirement.
 import assert from "node:assert/strict";
-import { resolveSeasonalTheme, type SeasonalSettingsSlice } from "@/lib/seasonalThemes";
+import { resolveSeasonalTheme, daysUntilNext, type SeasonalSettingsSlice } from "@/lib/seasonalThemes";
 
 const BASE: SeasonalSettingsSlice = {
   seasonalModeEnabled: true,
@@ -128,5 +128,13 @@ export async function run(t: { test: (name: string, fn: () => Promise<void> | vo
     assert.equal(themeOn("2026-03-20"), "eid"); // Eid al-Fitr
     assert.equal(themeOn("2026-05-27"), "eid"); // Eid al-Adha
     assert.equal(themeOn("2026-03-20", { festivalRegion: "global" }), "spring");
+  });
+
+  t.test("daysUntilNext: counts down within the same year, hits zero on the day itself, and rolls to next year once passed", () => {
+    assert.equal(daysUntilNext({ month: 12, day: 25 }, "2026-12-20"), 5);
+    assert.equal(daysUntilNext({ month: 12, day: 25 }, "2026-12-25"), 0);
+    assert.equal(daysUntilNext({ month: 12, day: 25 }, "2026-12-26"), 364); // rolled to 2027-12-25, 2027 not a leap year
+    assert.equal(daysUntilNext({ month: 1, day: 1 }, "2026-12-31"), 1);
+    assert.equal(daysUntilNext({ month: 1, day: 1 }, "2026-01-01"), 0);
   });
 }

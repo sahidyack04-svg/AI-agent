@@ -60,6 +60,7 @@ export type Settings = {
   festivalRegion: "everywhere" | "global" | null;
   momentsEnabled: boolean;
   celebrationSoundEnabled: boolean;
+  birthday: string | null; // "MM-DD", never a full date of birth
 };
 
 const DEFAULTS: Settings = {
@@ -120,6 +121,7 @@ const DEFAULTS: Settings = {
   festivalRegion: null,
   momentsEnabled: true,
   celebrationSoundEnabled: false,
+  birthday: null,
 };
 
 // Every useSettings() call shares this module-scoped store instead of fetching

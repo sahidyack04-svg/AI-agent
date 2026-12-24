@@ -154,6 +154,7 @@ async function syncEveningCheckInReminder(userId: string, enabled: boolean, time
 }
 
 const HHMM_PATTERN = /^([01]\d|2[0-3]):[0-5]\d$/;
+const MM_DD_PATTERN = /^(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])$/;
 
 export async function PUT(req: Request) {
   try {
@@ -233,6 +234,7 @@ async function handlePut(req: Request): Promise<Response> {
     "festivalRegion",
     "momentsEnabled",
     "celebrationSoundEnabled",
+    "birthday",
   ] as const;
 
   const EXPLANATION_STYLES = ["simple", "detailed", "balanced"];
@@ -271,6 +273,9 @@ async function handlePut(req: Request): Promise<Response> {
   const FESTIVAL_REGIONS = ["everywhere", "global"];
   if ("festivalRegion" in body && body.festivalRegion !== null && !FESTIVAL_REGIONS.includes(String(body.festivalRegion))) {
     return Response.json({ error: `festivalRegion must be one of ${FESTIVAL_REGIONS.join(", ")} or null` }, { status: 400 });
+  }
+  if ("birthday" in body && body.birthday !== null && !MM_DD_PATTERN.test(String(body.birthday))) {
+    return Response.json({ error: "birthday must be in MM-DD format or null" }, { status: 400 });
   }
   if ("explanationStyle" in body && body.explanationStyle !== null && !EXPLANATION_STYLES.includes(String(body.explanationStyle))) {
     return Response.json({ error: `explanationStyle must be one of ${EXPLANATION_STYLES.join(", ")} or null` }, { status: 400 });

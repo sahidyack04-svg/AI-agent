@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import type { MomentConfig } from "@/lib/seasonalThemes";
+import { daysUntilNext } from "@/lib/seasonalThemes";
 import { useSettings } from "@/hooks/useSettings";
 import { playCue } from "@/lib/celebrationSound";
 import { XIcon } from "@/components/icons";
@@ -138,13 +139,155 @@ function PongalPot({ onPuff }: { onPuff: () => void }) {
   );
 }
 
+function CountdownFireworks({ countdownTo, dateKey, onBurst }: { countdownTo?: { month: number; day: number }; dateKey: string; onBurst: () => void }) {
+  const [burst, setBurst] = useState(0);
+  const days = countdownTo ? daysUntilNext(countdownTo, dateKey) : null;
+
+  function fire() {
+    onBurst();
+    setBurst((b) => b + 1);
+  }
+
+  const sparks = Array.from({ length: 12 }, (_, i) => ({
+    angle: (i / 12) * 360,
+    delay: (i * 0.03).toFixed(2),
+    color: ["var(--season-champagne-light)", "var(--accent-periwinkle)", "var(--season-rose-red)"][i % 3],
+  }));
+
+  return (
+    <div className="flex flex-col items-center gap-3 py-1">
+      <p className="text-center text-sm text-foreground">
+        {days === null ? "Happy New Year!" : days === 0 ? "It's New Year's Day!" : `${days} day${days === 1 ? "" : "s"} until the New Year`}
+      </p>
+      <button
+        type="button"
+        onClick={fire}
+        aria-label="Set off a firework"
+        className="relative flex h-24 w-24 items-center justify-center rounded-full border border-card-border"
+      >
+        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="var(--season-champagne-light)" strokeWidth="1.6">
+          <path d="M12 2v4M12 18v4M4.9 4.9l2.8 2.8M16.3 16.3l2.8 2.8M2 12h4M18 12h4M4.9 19.1l2.8-2.8M16.3 7.7l2.8-2.8" strokeLinecap="round" />
+        </svg>
+        {burst > 0 &&
+          sparks.map((s, i) => {
+            const rad = (s.angle * Math.PI) / 180;
+            const dx = Math.cos(rad) * 34;
+            const dy = Math.sin(rad) * 34;
+            return (
+              <span key={`${burst}-${i}`} className="absolute left-1/2 top-1/2" style={{ transform: `translate(${dx}px, ${dy}px)` }}>
+                <span
+                  className="block h-1.5 w-1.5 rounded-full animate-sparkle-pop"
+                  style={{ background: s.color, animationDelay: `${s.delay}s`, animationDuration: "0.9s" }}
+                />
+              </span>
+            );
+          })}
+      </button>
+      <p className="text-center text-xs text-text-secondary">Tap for a firework.</p>
+    </div>
+  );
+}
+
+function HeartBloom({ onBloom }: { onBloom: () => void }) {
+  const [blooms, setBlooms] = useState(0);
+
+  function bloom() {
+    onBloom();
+    setBlooms((b) => b + 1);
+  }
+
+  const bursts = Array.from({ length: 6 }, (_, i) => ({
+    angle: (i / 6) * 360,
+    color: i % 2 === 0 ? "var(--season-rose-red)" : "var(--accent-mauve)",
+  }));
+
+  return (
+    <div className="flex flex-col items-center gap-2 py-1">
+      <button type="button" onClick={bloom} aria-label="Bloom a heart" className="relative flex h-28 w-28 items-center justify-center">
+        <svg key={blooms} width="52" height="52" viewBox="0 0 22 22" fill="none" className={blooms > 0 ? "animate-heart-bloom" : ""}>
+          <path
+            d="M11 19c-5.5-3.6-8.8-6.8-8.8-10.5a4.8 4.8 0 0 1 8.8-2.7 4.8 4.8 0 0 1 8.8 2.7c0 3.7-3.3 6.9-8.8 10.5Z"
+            fill="var(--season-rose-red)"
+            opacity="0.85"
+          />
+        </svg>
+        {blooms > 0 &&
+          bursts.map((b, i) => {
+            const rad = (b.angle * Math.PI) / 180;
+            const dx = Math.cos(rad) * 36;
+            const dy = Math.sin(rad) * 36;
+            return (
+              <span key={`${blooms}-${i}`} className="absolute left-1/2 top-1/2" style={{ transform: `translate(${dx}px, ${dy}px)` }}>
+                <span className="block animate-sparkle-pop" style={{ animationDuration: "0.8s" }}>
+                  <svg width="9" height="9" viewBox="0 0 22 22" fill={b.color}>
+                    <path d="M11 16c-4-2.6-6.4-5-6.4-7.6a3.5 3.5 0 0 1 6.4-2 3.5 3.5 0 0 1 6.4 2c0 2.6-2.4 5-6.4 7.6Z" />
+                  </svg>
+                </span>
+              </span>
+            );
+          })}
+      </button>
+      <p className="text-center text-xs text-text-secondary">Tap the heart.</p>
+    </div>
+  );
+}
+
+function ColorSplash({ onSplash }: { onSplash: () => void }) {
+  const [splashes, setSplashes] = useState(0);
+  const COLORS = ["var(--season-rose-red)", "var(--season-holi-magenta)", "var(--season-diya-amber)", "var(--accent-periwinkle)", "var(--season-eid-emerald)"];
+
+  function splash() {
+    onSplash();
+    setSplashes((s) => s + 1);
+  }
+
+  const dots = Array.from({ length: 16 }, (_, i) => ({
+    angle: (i / 16) * 360 + (splashes % 2) * 11,
+    distance: 28 + (i % 3) * 10,
+    color: COLORS[i % COLORS.length],
+    delay: (i * 0.02).toFixed(2),
+  }));
+
+  return (
+    <div className="flex flex-col items-center gap-2 py-1">
+      <button
+        type="button"
+        onClick={splash}
+        aria-label="Splash some colour"
+        className="relative flex h-28 w-28 items-center justify-center rounded-full border border-card-border"
+      >
+        <svg width="36" height="36" viewBox="0 0 24 24" fill="none" stroke="var(--season-holi-magenta)" strokeWidth="1.5">
+          <circle cx="12" cy="12" r="7" />
+        </svg>
+        {splashes > 0 &&
+          dots.map((d, i) => {
+            const rad = (d.angle * Math.PI) / 180;
+            const dx = Math.cos(rad) * d.distance;
+            const dy = Math.sin(rad) * d.distance;
+            return (
+              <span key={`${splashes}-${i}`} className="absolute left-1/2 top-1/2" style={{ transform: `translate(${dx}px, ${dy}px)` }}>
+                <span
+                  className="block h-2 w-2 rounded-full animate-sparkle-pop"
+                  style={{ background: d.color, animationDelay: `${d.delay}s`, animationDuration: "0.9s" }}
+                />
+              </span>
+            );
+          })}
+      </button>
+      <p className="text-center text-xs text-text-secondary">Tap for a splash of colour.</p>
+    </div>
+  );
+}
+
 export default function MomentPopover({
   label,
   moment,
+  dateKey,
   onClose,
 }: {
   label: string;
   moment: MomentConfig;
+  dateKey: string;
   onClose: () => void;
 }) {
   const { settings } = useSettings();
@@ -176,6 +319,9 @@ export default function MomentPopover({
       {moment.widget === "snow_globe" && <SnowGlobe onShake={cue} />}
       {moment.widget === "diya_lighting" && <DiyaLighting onLight={cue} />}
       {moment.widget === "pongal_pot" && <PongalPot onPuff={cue} />}
+      {moment.widget === "countdown_fireworks" && <CountdownFireworks countdownTo={moment.countdownTo} dateKey={dateKey} onBurst={cue} />}
+      {moment.widget === "heart_bloom" && <HeartBloom onBloom={cue} />}
+      {moment.widget === "color_splash" && <ColorSplash onSplash={cue} />}
     </div>
   );
 }

@@ -5,6 +5,7 @@ import BotanicalFrame from "@/components/BotanicalFrame";
 import SeasonalAtmosphere from "@/components/SeasonalAtmosphere";
 import MomentWidget from "@/components/seasonal/MomentWidget";
 import MomentBanner from "@/components/seasonal/MomentBanner";
+import BirthdayMoment from "@/components/seasonal/BirthdayMoment";
 
 const geistSans = Geist({
   variable: "--font-geist-sans",
@@ -73,6 +74,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
         <BotanicalFrame />
         <div className="relative z-10 flex min-h-full flex-1 flex-col">{children}</div>
         <MomentBanner />
+        <BirthdayMoment />
         <MomentWidget />
       </body>
     </html>

@@ -1045,6 +1045,34 @@ export default function SettingsPanel({ onOpenWhatsApp }: { onOpenWhatsApp?: () 
         </div>
 
         <div className="space-y-1.5">
+          <p className="text-sm">Your birthday</p>
+          <p className="text-xs text-muted">
+            Optional — only the month and day are saved, never the year. AIRA will wish you well on that date each
+            year, alongside whatever festival is already happening.
+          </p>
+          <div className="flex items-center gap-2">
+            <input
+              type="date"
+              value={settings.birthday ? `2000-${settings.birthday}` : ""}
+              onChange={(e) => {
+                const v = e.target.value; // "YYYY-MM-DD" or ""
+                update({ birthday: v ? v.slice(5) : null });
+              }}
+              className="rounded-lg border border-card-border bg-background px-2 py-1.5 text-sm"
+            />
+            {settings.birthday && (
+              <button
+                type="button"
+                onClick={() => update({ birthday: null })}
+                className="rounded-lg border border-card-border px-3 py-1.5 text-xs text-muted hover:bg-background hover:text-foreground"
+              >
+                Clear
+              </button>
+            )}
+          </div>
+        </div>
+
+        <div className="space-y-1.5">
           <p className="text-xs text-muted">Animation intensity</p>
           <div className="grid grid-cols-4 gap-2">
             {ANIMATION_OPTIONS.map((opt) => (

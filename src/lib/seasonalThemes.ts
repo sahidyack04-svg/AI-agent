@@ -54,15 +54,17 @@ type LayerCount = "low" | "medium" | "high";
 type GlowPattern = "garland" | "scattered";
 export type CornerMotif = "snow_branch" | "kolam" | "sugarcane" | "blossom_branch" | "sun_leaf";
 
-// Only Christmas/Diwali/Pongal get a `moment` — a step up from ambient
-// decoration into AIRA Moments (logo treatment + interactive widget +
-// greeting). Every other theme stays ambient-only, same as before.
+// Only a theme with a `moment` gets the full AIRA Moments treatment (logo
+// decoration + interactive widget + greeting) — Christmas/Diwali/Pongal,
+// plus New Year/Valentine's/Holi. Every other theme stays ambient-only.
 export type MomentConfig = {
   /** {name} is replaced with the user's display name by the caller. */
   greeting: string;
-  widget: "snow_globe" | "diya_lighting" | "pongal_pot";
-  logoDecoration: "wreath_lights" | "diya_glow" | "pot_steam";
+  widget: "snow_globe" | "diya_lighting" | "pongal_pot" | "countdown_fireworks" | "heart_bloom" | "color_splash";
+  logoDecoration: "wreath_lights" | "diya_glow" | "pot_steam" | "spark_burst" | "heart_bloom" | "color_dots";
   soundCue: "chime" | "spark" | "whoosh";
+  /** Only Christmas/New Year count down to something; everyone else omits this. */
+  countdownTo?: { month: number; day: number };
 };
 
 export type SeasonalThemeConfig = {
@@ -97,12 +99,20 @@ export const SEASONAL_THEME_CONFIG: Record<SeasonalThemeId, SeasonalThemeConfig>
       widget: "snow_globe",
       logoDecoration: "wreath_lights",
       soundCue: "chime",
+      countdownTo: { month: 12, day: 25 },
     },
   },
   new_year: {
     label: "New Year",
     glow: { color: "var(--season-champagne-light)", pattern: "scattered", count: "low" },
     tintVar: "--season-champagne-light",
+    moment: {
+      greeting: "Happy New Year, {name} — here's to a fresh start.",
+      widget: "countdown_fireworks",
+      logoDecoration: "spark_burst",
+      soundCue: "spark",
+      countdownTo: { month: 1, day: 1 },
+    },
   },
   spring: {
     label: "Spring",
@@ -155,12 +165,24 @@ export const SEASONAL_THEME_CONFIG: Record<SeasonalThemeId, SeasonalThemeConfig>
     particles: { shape: "petal", color: "var(--season-rose-red)", count: "low", speed: "medium" },
     cornerMotif: "blossom_branch",
     tintVar: "--season-rose-red",
+    moment: {
+      greeting: "Happy Valentine's Day, {name} — sending warm thoughts your way.",
+      widget: "heart_bloom",
+      logoDecoration: "heart_bloom",
+      soundCue: "chime",
+    },
   },
   holi: {
     label: "Holi",
     particles: { shape: "petal", color: "var(--season-holi-magenta)", count: "medium", speed: "medium" },
     cornerMotif: "kolam",
     tintVar: "--season-holi-magenta",
+    moment: {
+      greeting: "Happy Holi, {name} — may your day be full of colour.",
+      widget: "color_splash",
+      logoDecoration: "color_dots",
+      soundCue: "whoosh",
+    },
   },
   eid: {
     label: "Eid",
@@ -281,6 +303,23 @@ function daysBetween(aKey: string, bKey: string): number {
   const a = parseDateKey(aKey).getTime();
   const b = parseDateKey(bKey).getTime();
   return Math.round((b - a) / 86_400_000);
+}
+
+/**
+ * Days from `dateKey` to the next occurrence of `target` (month/day), this
+ * year if it hasn't happened yet, otherwise next year. Returns 0 on the day
+ * itself. Pure — takes dateKey explicitly, same testability reasoning as
+ * resolveSeasonalTheme.
+ */
+export function daysUntilNext(target: { month: number; day: number }, dateKey: string): number {
+  const [yearStr] = dateKey.split("-");
+  const year = Number(yearStr);
+  const pad = (n: number) => String(n).padStart(2, "0");
+  const thisYearKey = `${year}-${pad(target.month)}-${pad(target.day)}`;
+  const diff = daysBetween(dateKey, thisYearKey);
+  if (diff >= 0) return diff;
+  const nextYearKey = `${year + 1}-${pad(target.month)}-${pad(target.day)}`;
+  return daysBetween(dateKey, nextYearKey);
 }
 
 const MANUAL_THEME_SET = new Set<string>(SEASONAL_THEME_IDS);

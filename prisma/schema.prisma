@@ -585,6 +585,13 @@ model Settings {
   // currently have one).
   momentsEnabled           Boolean @default(true)
   celebrationSoundEnabled  Boolean @default(false) // opt-in, like every other new-capability flag in this app
+
+  // Birthday moment — independent of (and additive to) the shared seasonal
+  // theme above, so it can celebrate alongside whatever festival happens to
+  // be active that day rather than replacing it. Stored as "MM-DD" only,
+  // deliberately never a full date of birth — AIRA has no need to know (or
+  // store) the user's age or birth year.
+  birthday String?
 }
 
 // Phase 10 — contacts explicitly approved by the WhatsApp account owner
